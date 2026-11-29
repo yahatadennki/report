@@ -4,7 +4,7 @@
 const FAIR_SHEET_NAME = 'フェア来店記録';
 const FAIR_HEADERS = ['来店日', '№', '区域', 'MD', '名前', 'ﾊﾟﾅｶｰﾄﾞ入会', 'パナカード用紙記入', '内容',
   'クレジット', '現金', '予定日', 'ｶﾞﾗﾎﾟﾝ', '受付', '時刻', '住所', '電話番号', 'マスタ', '送信ID', '顧客コード', 'カード区分',
-  '予定担当', '予定日時', '予定時間', '予定の内容', 'カレンダーID', '記念品'];
+  '予定担当', '予定日時', '予定時間', '予定の内容', 'カレンダーID', '記念品', '買い物', '領収済'];
 const FAIR_COL_ID = 18;
 const FAIR_STAFF_MAIL = {
   '高山': 'yawata51@gmail.com', '伊藤': 'yahata.itou@gmail.com', '服部': 'yahata.hattori@gmail.com',
@@ -13,8 +13,49 @@ const FAIR_STAFF_MAIL = {
 };
 const FAIR_KU = { 1: '①', 2: '②', 3: '③', 4: '④', 5: '⑤', 6: '⑥', 7: '⑦', 8: '⑧', 9: '⑨' };
 
+// ===== フェアのスプレッドシート（受注日報とは別のファイル）=====
+// 初めて使うときに「フェア記録」を受注日報と同じフォルダに作り、受注日報にあったフェアのシートを写す。
+// 写した元のシートは消さずに「（移した）〜」にして隠す。
+const FAIR_SS_PROP = 'FAIR_SS_ID';
+const FAIR_MOVE_SHEETS = ['フェア来店記録', 'フェア配達記念品', 'フェア基本情報', 'フェア売上'];
+let fairSSCache_ = null;
+function fairSS_() {
+  if (fairSSCache_) return fairSSCache_;
+  const props = PropertiesService.getScriptProperties();
+  let id = props.getProperty(FAIR_SS_PROP);
+  if (!id) {
+    const lock = LockService.getScriptLock();
+    lock.waitLock(30000);
+    try {
+      id = props.getProperty(FAIR_SS_PROP);
+      if (!id) {
+        const src = SpreadsheetApp.getActiveSpreadsheet();
+        const ss = SpreadsheetApp.create('フェア記録（ヤハタ電機）');
+        try {
+          const file = DriveApp.getFileById(ss.getId());
+          const par = DriveApp.getFileById(src.getId()).getParents();
+          if (par.hasNext()) file.moveTo(par.next());
+        } catch (e) {}
+        const blank = ss.getSheets()[0];
+        FAIR_MOVE_SHEETS.forEach(function(n) {
+          const o = src.getSheetByName(n);
+          if (!o) return;
+          o.copyTo(ss).setName(n);
+          o.setName('（移した）' + n);
+          o.hideSheet();
+        });
+        if (ss.getSheets().length > 1) ss.deleteSheet(blank);
+        id = ss.getId();
+        props.setProperty(FAIR_SS_PROP, id);
+      }
+    } finally { lock.releaseLock(); }
+  }
+  fairSSCache_ = SpreadsheetApp.openById(id);
+  return fairSSCache_;
+}
+
 function fairSheet_() {
-  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const ss = fairSS_();
   const old = ss.getSheetByName('フェア来店');           // 試作で作った空シートは片付ける
   if (old && old.getLastRow() <= 1) ss.deleteSheet(old);
   let sh = ss.getSheetByName(FAIR_SHEET_NAME);
@@ -64,6 +105,9 @@ function fairGet_(e) {
     return fairJson_({ url: sh.getParent().getUrl() + '#gid=' + sh.getSheetId() });
   }
   if (p.action === 'fairInfo') return fairInfoGet_();
+  if (p.action === 'fairUriage') return fairUriage_();
+  if (p.action === 'fairNippo') return fairJson_(fairNippo_());
+  if (p.action === 'fairFillCard' && p.pin === '7860') return fairFillCard_(JSON.parse(p.items || '[]'));
   const g = giftGet_(p); if (g) return g;
   if (p.action !== 'fairList') return null;
   const date = String(p.date || Utilities.formatDate(new Date(), 'Asia/Tokyo', 'yyyy-MM-dd'));
@@ -79,10 +123,20 @@ function fairGet_(e) {
       date: date, no: r[1], area: r[2], md: !!r[3], name: r[4], panaJoin: !!r[5], panaForm: !!r[6],
       memo: r[7], credit: !!r[8], cash: !!r[9], plan: r[10], garapon: r[11], staff: r[12], time: r[13],
       address: r[14], tel: r[15], inMaster: r[16] === '○', id: r[17], code: r[18], card: r[19],
-      planStaff: r[20], planDate: dt[0] || '', planTime: dt[1] || '', planHours: r[22], planWhat: r[23], calOk: !!r[24], notGiven: r[25] === '未渡し'
+      planStaff: r[20], planDate: dt[0] || '', planTime: dt[1] || '', planHours: r[22], planWhat: r[23], calOk: !!r[24], notGiven: r[25] === '未渡し', noGift: r[25] === '対象外', kaimono: r[26] || '', paid: r[27] === '領収済'
     });
   });
   return fairJson_(out);
+}
+
+// カード区分だけ後から埋める（空のときだけ・他の列は触らない）
+function fairFillCard_(items) {
+  const sh = fairSheet_(), lr = sh.getLastRow(), done = [];
+  items.forEach(function(it) {
+    const hit = lr >= 2 ? sh.getRange(2, FAIR_COL_ID, lr - 1, 1).createTextFinder(String(it.id)).matchEntireCell(true).findNext() : null;
+    if (hit && !sh.getRange(hit.getRow(), 20).getDisplayValue()) { sh.getRange(hit.getRow(), 20).setValue(it.card); done.push(it.id); }
+  });
+  return fairJson_({ ok: true, done: done });
 }
 
 // カレンダーの予定を消す（見つからなければ何もしない）
@@ -102,10 +156,12 @@ function fairCalCreate_(d) {
   const cal = CalendarApp.getCalendarById(mail);
   if (!cal) return { id: '', msg: 'nocal' };
   const m = String(d.area || '').match(/(\d+)\s*区/);
-  const title = '🎪' + (m ? (FAIR_KU[Number(m[1])] || '') : '') + d.name + ' 様' + (d.planWhat ? ' - ' + d.planWhat : '');
+  const title = (d.paid ? '領収済】' : '') + '🎪' + (m ? (FAIR_KU[Number(m[1])] || '') : '') + d.name + ' 様' + (d.planWhat ? ' - ' + d.planWhat : '');
   const desc = ['【フェア来店】 ' + String(d.date || '').replace(/-/g, '/') + ' 受付 ' + (d.staff || '')];
   if (d.tel) desc.push('【電話】 ' + d.tel);
   if (d.card) desc.push('【カード】 ' + d.card);
+  if (d.kaimono) desc.push('【買い物】 ' + d.kaimono);
+  if (d.paid) desc.push('【お代】 領収済（店でお支払い済み）');
   if (d.memo) desc.push('【内容】 ' + d.memo);
   const opt = { location: d.address || '', description: desc.join('\n') };
   const p = d.planDate.split('-').map(Number);
@@ -124,6 +180,7 @@ function fairCalCreate_(d) {
 // doPost から呼ぶ。fairVisit＝追加（同じ送信IDなら上書き＝あとから変更）／fairDelete＝取消
 function fairPost_(data) {
   if (data && data.action === 'fairInfoSave') return fairInfoSave_(data);
+  if (data && data.action === 'fairNippoSave') return fairJson_(fairNippoSave_(data));
   if (data && (data.action === 'fairGift' || data.action === 'fairGiftDelete')) return giftPost_(data);
   if (!data || (data.action !== 'fairVisit' && data.action !== 'fairDelete')) return null;
   const lock = LockService.getScriptLock();
@@ -163,8 +220,8 @@ function fairPost_(data) {
 
     // ---- カレンダー ----
     const planDT = data.planDate ? (data.planDate + (data.planTime ? ' ' + data.planTime : '')) : '';
-    const sig = [data.planStaff || '', planDT, data.planHours || '', data.planWhat || '', data.name || '', data.area || ''].join('|');
-    const oldSig = old ? [old[20], old[21], old[22], old[23], old[4], old[2]].join('|') : '';
+    const sig = [data.planStaff || '', planDT, data.planHours || '', data.planWhat || '', data.name || '', data.area || '', data.paid ? '領収済' : ''].join('|');
+    const oldSig = old ? [old[20], old[21], old[22], old[23], old[4], old[2], old[27] || ''].join('|') : '';
     let calId = old ? old[24] : '';
     let cal = '';
     if (!data.planDate || !data.planStaff) {
@@ -189,7 +246,7 @@ function fairPost_(data) {
       data.staff || '', data.time || '', data.address || '', data.tel || '',
       data.inMaster ? '○' : '新規', sid, data.code || '', data.card || '',
       data.planDate ? (data.planStaff || '') : '', planDT, data.planDate && data.planTime ? (data.planHours || '1') : '',
-      data.planWhat || '', calId, data.notGiven ? '未渡し' : ''
+      data.planWhat || '', calId, data.noGift ? '対象外' : (data.notGiven ? '未渡し' : ''), data.kaimono || '', data.paid ? '領収済' : ''
     ]];
     sh.getRange(row, 1, 1, FAIR_HEADERS.length).setValues(vals);
     return fairJson_({ ok: true, no: no, updated: !!hit, cal: cal });
@@ -205,7 +262,7 @@ const GIFT_HEADERS = ['日付', '№', '区域', '名前', '内容', '渡した�
 const GIFT_COL_ID = 11;
 
 function giftSheet_() {
-  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const ss = fairSS_();
   let sh = ss.getSheetByName(GIFT_SHEET_NAME);
   if (!sh) {
     sh = ss.insertSheet(GIFT_SHEET_NAME);
@@ -277,10 +334,11 @@ function giftPost_(data) {
 
 // ===== 基本情報（招待状部数・記念品の数など）と残数 =====
 const INFO_SHEET_NAME = 'フェア基本情報';
-const INFO_KEYS = [['name', 'フェア名'], ['start', '開始日'], ['end', '終了日'], ['invites', '招待状部数'], ['gifts', '記念品の数']];
+const INFO_KEYS = [['name', 'フェア名'], ['start', '開始日'], ['end', '終了日'], ['invites', '招待状部数'], ['gifts', '記念品の数'],
+  ['giftName', '記念品（品名）'], ['game1', 'ゲーム1'], ['game2', 'ゲーム2']];
 
 function infoSheet_() {
-  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const ss = fairSS_();
   let sh = ss.getSheetByName(INFO_SHEET_NAME);
   if (!sh) {
     sh = ss.insertSheet(INFO_SHEET_NAME);
@@ -289,6 +347,10 @@ function infoSheet_() {
     sh.getRange('B:B').setNumberFormat('@');
     sh.setColumnWidth(1, 120); sh.setColumnWidth(2, 200);
   }
+  // 項目を増やしたときは見出しを足す
+  const lab = sh.getRange(2, 1, INFO_KEYS.length, 1).getValues();
+  if (lab.some(function(r, i) { return r[0] !== INFO_KEYS[i][1]; }))
+    sh.getRange(2, 1, INFO_KEYS.length, 1).setValues(INFO_KEYS.map(function(k) { return [k[1]]; }));
   return sh;
 }
 function infoRead_() {
@@ -309,7 +371,7 @@ function fairInfoGet_() {
     const d = fairYmd_(r[0]);
     if (!inRange(d)) return;
     raiten++;
-    if (r[25] === '未渡し') notGiven++; else given++;
+    if (r[25] === '未渡し') notGiven++; else if (r[25] !== '対象外') given++;
     people.push(['v', d, r[4], r[18], r[15], r[17]]);
   });
   const gs = giftSheet_(), gl = gs.getLastRow();
@@ -330,4 +392,165 @@ function fairInfoSave_(data) {
   const d = data.info || {};
   sh.getRange(2, 2, INFO_KEYS.length, 1).setValues(INFO_KEYS.map(function(k) { return [String(d[k[0]] || '')]; }));
   return fairInfoGet_();
+}
+
+// ===== フェアの売上（商品見積アプリの台帳から読む）=====
+// 商品見積でフェア期間に作った見積を読み、「フェア売上」シートに書き出して返す。
+// 金額・成約の判定・品目の数え方は商品見積側（fairUriage_）が決める。
+const SHOHIN_URL = 'https://script.google.com/macros/s/AKfycbwvdA3LTxWHAEk2PLPKcOdWjS8hJMSLJYApa3O2EU9vvBsgdsRn8SA3Q-EZSgGccvM/exec';
+const URIAGE_SHEET_NAME = 'フェア売上';
+
+function fairUriage_() { return fairJson_(fairUriageData_()); }
+function fairUriageData_() {
+  const info = infoRead_();
+  const t = Utilities.formatDate(new Date(), 'Asia/Tokyo', 'yyyy-MM-dd');
+  const start = info.start || t, end = info.end || info.start || t;
+  const res = UrlFetchApp.fetch(SHOHIN_URL + '?action=fairUriage&pin=7860&start=' + start + '&end=' + end, { muteHttpExceptions: true });
+  const j = JSON.parse(res.getContentText());
+  if (!j.ok) return { ok: false };
+  // 来店した人か（名前の空白を除いて比べる）
+  const nk = function(s) { return String(s || '').replace(/[\s　]/g, ''); };
+  const visited = {};
+  const vs = fairSheet_(), vl = vs.getLastRow();
+  if (vl >= 2) vs.getRange(2, 1, vl - 1, 5).getDisplayValues().forEach(function(r) {
+    const d = fairYmd_(r[0]); if (d >= start && d <= end) visited[nk(r[4])] = true;
+  });
+  const list = j.list.map(function(x) {
+    return { eNo: x.eNo, made: x.made, cust: x.cust, tantou: x.tantou, total: x.total, plan: x.plan,
+      seiyaku: x.seiyaku, kinds: x.kinds, others: x.others, goods: x.goods || [], raiten: !!visited[nk(x.cust)] };
+  });
+  // シートに書き出す（毎回まるごと書き直す）
+  const ss = fairSS_();
+  const sh = ss.getSheetByName(URIAGE_SHEET_NAME) || ss.insertSheet(URIAGE_SHEET_NAME);
+  const head = ['見積No', '作った日', 'お客様', '来店', '担当', '金額', '成約'].concat(j.kinds).concat(['その他の中身']);
+  const rows = list.map(function(x) {
+    return [x.eNo, x.made.replace(/-/g, '/'), x.cust, x.raiten ? '○' : '', x.tantou, x.total, x.seiyaku ? '成約' : '見積']
+      .concat(j.kinds.map(function(k) { return x.kinds[k] || ''; })).concat([(x.others || []).join('、')]);
+  });
+  sh.clearContents();
+  sh.getRange(1, 1, 1, head.length).setValues([head]).setFontWeight('bold').setBackground('#fde68a');
+  if (rows.length) {
+    sh.getRange(2, 1, rows.length, head.length).setValues(rows);
+    sh.getRange(2, 6, rows.length, 1).setNumberFormat('#,##0');
+  }
+  sh.getRange(rows.length + 3, 1).setValue('更新 ' + Utilities.formatDate(new Date(), 'Asia/Tokyo', 'M/d HH:mm') + '（フェア来店記録アプリの集計を開いたとき）');
+  return { ok: true, kinds: j.kinds, list: list, start: start, end: end, url: ss.getUrl() + '#gid=' + sh.getSheetId() };
+}
+
+// ★一度だけエディタで実行する：フェア売上を読むための許可（外のアプリを読む権限）
+function フェア売上の許可() {
+  UrlFetchApp.fetch(SHOHIN_URL + '?action=fairUriage&pin=7860');
+  return 'OK';
+}
+
+// ===== フェア日報（1日1行。開くたびに数字を書き直す。ひとことは残す）=====
+const NIPPO_SHEET_NAME = 'フェア日報';
+const NIPPO_HEADERS = ['日付', '来店', '来店累計', '来店率', '配達で記念品', '記念品を渡した', '記念品の残り', 'まだ渡してない',
+  'パナカード会員', 'ﾊﾟﾅｶｰﾄﾞ入会', 'ﾊﾟﾅｶｰﾄﾞ用紙記入', 'MD', 'クレジット', '現金', '予定を入れた', '新規のお客様',
+  '成約', '成約金額', '見積中', '見積中金額', '成約の品目', '区域別', 'ガラポン', 'ゲーム1', 'ゲーム2', '記念品', 'ひとこと'];
+
+function nippoSheet_() {
+  const ss = fairSS_();
+  let sh = ss.getSheetByName(NIPPO_SHEET_NAME);
+  if (!sh) {
+    sh = ss.insertSheet(NIPPO_SHEET_NAME, 0);
+    sh.getRange(1, 1, 1, NIPPO_HEADERS.length).setValues([NIPPO_HEADERS]).setFontWeight('bold').setBackground('#fed7aa');
+    sh.setFrozenRows(1); sh.setFrozenColumns(1);
+    sh.getRange('A:A').setNumberFormat('@');
+    sh.setColumnWidth(NIPPO_HEADERS.length, 360);
+  }
+  return sh;
+}
+function nippoComments_() {
+  const sh = nippoSheet_(), o = {};
+  const all = sh.getDataRange().getDisplayValues();
+  const ci = all[0].indexOf('ひとこと');
+  all.slice(1).forEach(function(r) { if (ci >= 0) o[String(r[0]).replace(/\//g, '-')] = r[ci]; });
+  // 見出しが変わったら（項目を減らした等）シートを今の見出しで作り直す。ひとことは上で読んだので消えない
+  if (all[0].join('\t') !== NIPPO_HEADERS.join('\t')) {
+    sh.getDataRange().clearContent();
+    sh.getRange(1, 1, 1, NIPPO_HEADERS.length).setValues([NIPPO_HEADERS]).setFontWeight('bold').setBackground('#fed7aa');
+    if (sh.getMaxColumns() > NIPPO_HEADERS.length) sh.getRange(1, NIPPO_HEADERS.length + 1, 1, sh.getMaxColumns() - NIPPO_HEADERS.length).setBackground(null);
+    sh.setColumnWidth(NIPPO_HEADERS.length, 360);
+  }
+  return o;
+}
+
+function fairNippo_() {
+  const info = infoRead_();
+  const t = Utilities.formatDate(new Date(), 'Asia/Tokyo', 'yyyy-MM-dd');
+  const start = info.start || t, end = info.end || start;
+  const dates = [];
+  for (let d = new Date(start + 'T00:00:00+09:00'); dates.length < 31; d.setDate(d.getDate() + 1)) {
+    const k = Utilities.formatDate(d, 'Asia/Tokyo', 'yyyy-MM-dd'); if (k > end) break; dates.push(k);
+  }
+  const num = function(x) { return Number(String(x || '').replace(/[^\d]/g, '')) || 0; };
+  const inv = num(info.invites), tot = num(info.gifts);
+  const V = {}, G = {};
+  dates.forEach(function(d) { V[d] = []; G[d] = []; });
+  const vs = fairSheet_(), vl = vs.getLastRow();
+  if (vl >= 2) vs.getRange(2, 1, vl - 1, FAIR_HEADERS.length).getDisplayValues().forEach(function(r) { const d = fairYmd_(r[0]); if (V[d]) V[d].push(r); });
+  const gs = giftSheet_(), gl = gs.getLastRow();
+  if (gl >= 2) gs.getRange(2, 1, gl - 1, GIFT_HEADERS.length).getDisplayValues().forEach(function(r) { const d = fairYmd_(r[0]); if (G[d]) G[d].push(r); });
+  let ur = null;
+  try { ur = fairUriageData_(); if (!ur.ok) ur = null; } catch (e) { ur = null; }
+  const com = nippoComments_();
+  const cnt = function(a, f) { return a.filter(f).length; };
+  const tally = function(a, f) { const o = {}; a.forEach(function(r) { const k = f(r); if (k) o[k] = (o[k] || 0) + 1; }); return o; };
+  const txt = function(o) { return Object.keys(o).map(function(k) { return k + ' ' + o[k]; }).join('・'); };
+  let acc = 0, givenAcc = 0;
+  const days = dates.map(function(d) {
+    const v = V[d], g = G[d];
+    acc += v.length;
+    const given = cnt(v, function(r) { return r[25] !== '未渡し' && r[25] !== '対象外'; }) + cnt(g, function(r) { return r[13] !== '未渡し'; });
+    givenAcc += given;
+    const u = ur ? ur.list.filter(function(x) { return x.made === d; }) : null;
+    const sei = u ? u.filter(function(x) { return x.seiyaku; }) : [], est = u ? u.filter(function(x) { return !x.seiyaku; }) : [];
+    const sum = function(a) { return a.reduce(function(s2, x) { return s2 + (Number(x.total) || 0); }, 0); };
+    const kinds = {};
+    sei.forEach(function(x) { Object.keys(x.kinds).forEach(function(k) { kinds[k] = (kinds[k] || 0) + x.kinds[k]; }); });
+    const areas = {};
+    ['1区','2区','3区','4区','5区','6区','7区','8区','9区'].forEach(function(a) { const n = cnt(v, function(r) { return r[2] === a; }); if (n) areas[a] = n; });
+    return {
+      date: d, raiten: v.length, acc: acc, rate: inv ? Math.round(acc / inv * 1000) / 10 : null,
+      haitatsu: g.length, given: given, remain: tot ? tot - givenAcc : null,
+      notGiven: cnt(v, function(r) { return r[25] === '未渡し'; }) + cnt(g, function(r) { return r[13] === '未渡し'; }),
+      pana: cnt(v, function(r) { return /ﾊﾟﾅ|パナ/.test(r[19]) && !/終了/.test(r[19]); }),
+      panaJoin: cnt(v, function(r) { return !!r[5]; }), panaForm: cnt(v, function(r) { return !!r[6]; }),
+      md: cnt(v, function(r) { return !!r[3]; }), credit: cnt(v, function(r) { return !!r[8]; }), cash: cnt(v, function(r) { return !!r[9]; }),
+      plan: cnt(v, function(r) { return !!r[21]; }), shinki: cnt(v, function(r) { return r[16] !== '○'; }),
+      sei: u ? sei.length : null, seiYen: u ? sum(sei) : null, est: u ? est.length : null, estYen: u ? sum(est) : null,
+      kinds: txt(kinds), areas: txt(areas), gara: txt(tally(v, function(r) { return r[11]; })),
+      comment: com[d] || ''
+    };
+  });
+  const sh = nippoSheet_();
+  const rows = days.map(function(x) {
+    const nz = function(n) { return n === null ? '' : n; };
+    return [x.date.replace(/-/g, '/'), x.raiten, x.acc, x.rate === null ? '' : x.rate + '%', x.haitatsu, x.given, nz(x.remain), x.notGiven,
+      x.pana, x.panaJoin, x.panaForm, x.md, x.credit, x.cash, x.plan, x.shinki,
+      nz(x.sei), nz(x.seiYen), nz(x.est), nz(x.estYen), x.kinds, x.areas, x.gara,
+      info.game1 || '', info.game2 || '', info.giftName || '', x.comment];
+  });
+  const lr = sh.getLastRow();
+  if (lr >= 2) sh.getRange(2, 1, lr - 1, NIPPO_HEADERS.length).clearContent();
+  if (rows.length) {
+    sh.getRange(2, 1, rows.length, NIPPO_HEADERS.length).setValues(rows);
+    sh.getRange(2, 18, rows.length, 1).setNumberFormat('#,##0'); sh.getRange(2, 20, rows.length, 1).setNumberFormat('#,##0');
+  }
+  return { ok: true, info: info, days: days, uriageOk: !!ur, url: sh.getParent().getUrl() + '#gid=' + sh.getSheetId() };
+}
+
+function fairNippoSave_(data) {
+  const lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  try {
+    const sh = nippoSheet_(), lr = sh.getLastRow();
+    const key = String(data.date || '').replace(/-/g, '/');
+    let row = 0;
+    if (lr >= 2) sh.getRange(2, 1, lr - 1, 1).getDisplayValues().forEach(function(r, i) { if (r[0] === key) row = i + 2; });
+    if (!row) { row = lr + 1; sh.getRange(row, 1).setValue(key); }
+    sh.getRange(row, NIPPO_HEADERS.length).setValue(String(data.comment || ''));
+    return { ok: true };
+  } finally { lock.releaseLock(); }
 }

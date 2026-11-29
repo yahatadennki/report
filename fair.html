@@ -80,6 +80,21 @@
   .giftbox { border-top:4px solid #0369a1; }
   .giftbtn { width:100%; padding:12px; margin-top:12px; border:2px dashed #fca5a5; background:#fff; color:#b91c1c; border-radius:10px; font-size:15px; font-weight:700; }
   .giftbtn.on { background:#dc2626; border:2px solid #b91c1c; color:#fff; }
+  .giftbtn.nog { border-color:#cbd5e1; color:#475569; margin-top:8px; }
+  .giftbtn.nog.on { background:#475569; border:2px solid #334155; color:#fff; }
+  .hambtn { width:100%; padding:12px; margin-top:8px; border:2px solid #b45309; background:#fffbeb; color:#92400e; border-radius:10px; font-size:15px; font-weight:700; }
+  #printArea { display:none; }
+  @page { size:A4 portrait; margin:15mm; }
+  @media print {
+    body > *:not(#printArea) { display:none !important; }
+    body { background:#fff !important; padding:0 !important; }
+    #printArea { display:block; text-align:center; font-family:sans-serif; color:#111; }
+    #printArea .t { font-size:64px; font-weight:900; margin:30mm 0 8mm; letter-spacing:4px; }
+    #printArea .s { font-size:22px; margin-bottom:24mm; }
+    #printArea .n { font-size:48px; font-weight:800; border-bottom:2px solid #111; display:inline-block; min-width:60%; padding:0 10mm 4mm; margin-bottom:10mm; }
+    #printArea .a { font-size:18px; line-height:1.8; }
+    #printArea .f { font-size:20px; margin-top:40mm; }
+  }
   .nogift { margin-top:8px; font-size:13px; font-weight:700; }
   .nogift:empty { display:none; }
   .ng { display:inline-block; font-size:11px; padding:1px 8px; border-radius:999px; background:#dc2626; color:#fff; font-weight:700; margin-left:6px; vertical-align:middle; }
@@ -135,6 +150,7 @@
 </style>
 </head>
 <body>
+<div id="printArea"></div>
 
 <div id="pin"><div>
   <div style="font-size:44px">🎪</div>
@@ -211,7 +227,9 @@
     <div id="pickedArea"></div>
 
     <div id="detail" style="display:none">
-      <button class="giftbtn" id="giftBtn" onclick="togF('notGiven')"></button>
+      <button class="giftbtn" id="giftBtn" onclick="togNG('notGiven')"></button>
+      <button class="giftbtn nog" id="noGiftBtn" onclick="togNG('noGift')"></button>
+      <button class="hambtn" onclick="printHam()">🖨️ ハンバーグの紙を印刷（A4縦）</button>
 
       <p class="lbl">区域</p>
       <div class="grid g5" id="areaBtns"></div>
@@ -331,7 +349,7 @@ function giftOut(){
   if (listDate !== TODAY) return false;
   return !!((info && info.remain !== null && info.remain <= 0) || visits.concat(gifts).some(v => v.notGiven));
 }
-function blank(){ return { kind:mode, date:listDate, notGiven:giftOut(), id:'', code:'', card:'', name:'', address:'', tel:'', area:'', inMaster:false, md:false, panaJoin:false, panaForm:false, credit:false, cash:false, garapon:'', plan:'', memo:'', planDate:'', planTime:'', planHours:'1', planWhat:'', planStaff:'', kaimono:'', paid:false }; }
+function blank(){ return { kind:mode, date:listDate, notGiven:giftOut(), noGift:false, id:'', code:'', card:'', name:'', address:'', tel:'', area:'', inMaster:false, md:false, panaJoin:false, panaForm:false, credit:false, cash:false, garapon:'', plan:'', memo:'', planDate:'', planTime:'', planHours:'1', planWhat:'', planStaff:'', kaimono:'', paid:false }; }
 
 function start(){
   document.getElementById('pin').style.display = 'none';
@@ -424,7 +442,7 @@ function renderSum(dates, vs, gs, k){
   const H = ['', md(day), allL];
   const two = (label, f) => [label, fut ? '—' : f(D, DG), f(V, G)];   // [項目, 当日, 合計]
   const cp = (a, f) => cnt(a, f) + ' <small>(' + pct(cnt(a, f), a.length) + ')</small>';   // 人数（来店の中で何%）
-  const givenOf = (v, g) => cnt(v, x=>!x.notGiven) + cnt(g, x=>!x.notGiven);
+  const givenOf = (v, g) => cnt(v, x=>!x.notGiven && !x.noGift) + cnt(g, x=>!x.notGiven);
   const givenUpTo = vs.slice(0, k+1).reduce((t, v, j) => t + givenOf(v, gs[j]), 0);
   let acc = 0;
   const dayRows = dates.map((d, j) => { const n = vs[j].length; acc += n;
@@ -446,9 +464,10 @@ function renderSum(dates, vs, gs, k){
     two('新規のお客様', v => cp(v, x=>!x.inMaster))
   ];
   const gift = [
-    two('来店で渡した', v => cnt(v, x=>!x.notGiven)),
+    two('来店で渡した', v => cnt(v, x=>!x.notGiven && !x.noGift)),
     two('配達で渡した', (v, g) => cnt(g, x=>!x.notGiven)),
-    two('まだ渡してない', (v, g) => cnt(v, x=>x.notGiven) + cnt(g, x=>x.notGiven))
+    two('まだ渡してない', (v, g) => cnt(v, x=>x.notGiven) + cnt(g, x=>x.notGiven)),
+    two('招待状なしで渡さない', v => cnt(v, x=>x.noGift))
   ];
   const what = x => x.planWhat || '（内容なし）';
   const planKinds = [...new Set(V.filter(v=>v.planDate).map(what))].map(w => two(w, v => cnt(v, x=>x.planDate && what(x)===w)));
@@ -774,7 +793,7 @@ function pick(i){
 }
 function pickNew(){
   stopScan();
-  form = Object.assign(blank(), { name:document.getElementById('q').value.trim() });
+  form = Object.assign(blank(), { name:document.getElementById('q').value.trim(), noGift:mode !== 'gift', notGiven:false });   // 新規＝招待状なし
   renderForm();
 }
 function clearForm(){
@@ -803,6 +822,10 @@ function renderForm(){
   document.getElementById('planBox').style.display = isGift ? 'none' : 'block';
   const gb = document.getElementById('giftBtn');
   gb.classList.toggle('on', !!form.notGiven);
+  const nb = document.getElementById('noGiftBtn');
+  nb.style.display = isGift ? 'none' : 'block';
+  nb.classList.toggle('on', !!form.noGift);
+  nb.textContent = form.noGift ? '🚫 新規・招待状なしで記念品なし（押すと戻る）' : '🚫 新規・招待状なしで記念品を渡さないときは押す';
   gb.textContent = form.notGiven ? '🎁 記念品まだ渡してない（押すと「渡した」に戻る）' : '🎁 記念品が足りずまだ渡してないときは押す';
   const dups = dupsOf(form);
   a.innerHTML = '<div class="picked">' + panaBadge(form.card, true) +
@@ -863,6 +886,17 @@ function renderPlan(){
   const btn = (k, v, label) => '<button class="opt '+(String(form[k])===String(v)?'on':'')+'" onclick="pickPlan(\''+k+'\',\''+v+'\')">'+label+'</button>';
   document.getElementById('planWhatBtns').innerHTML = PLAN_WHAT.map(w => btn('planWhat', w, w)).join('');
   document.getElementById('paidBtn').innerHTML = '<button class="chk '+(form.paid?'on':'')+'" onclick="togPaid()">'+(form.paid ? '領収済（店でお支払い済み）' : '領収済にする（店でお支払い済みなら押す）')+'</button>';
+}
+// 記念品：まだ渡してない／招待状なしで渡さない（どちらか一方）
+function togNG(k){ const on = !form[k]; form.notGiven = false; form.noGift = false; form[k] = on; renderForm(); }
+function printHam(){
+  const i = (info && info.info) || {}, d = form.date || TODAY;
+  document.getElementById('printArea').innerHTML =
+    '<div class="t">ハンバーグ</div><div class="s">'+esc(i.name || 'フェア')+'　ご来店ありがとうございます</div>' +
+    '<div class="n">'+esc(form.name||'')+'　様</div>' +
+    '<div class="a">'+esc(form.address||'')+(form.tel ? '<br>'+esc(form.tel) : '')+'</div>' +
+    '<div class="f">'+sumMd(d)+'　ヤハタ電機商会</div>';
+  window.print();
 }
 function togPaid(){ form.paid = !form.paid; renderPlan(); }
 // 買い物の支払い（パナカード・現金・売掛。いくつでも）
@@ -995,7 +1029,7 @@ function renderListDays(){
   document.getElementById('listTtl').textContent = ttl; document.getElementById('giftTtl').textContent = ttl;
 }
 function renderList2(){
-  const ngBadge = v => v.notGiven ? '<span class="ng">🎁 まだ渡してない</span>' : '';
+  const ngBadge = v => v.notGiven ? '<span class="ng">🎁 まだ渡してない</span>' : v.noGift ? '<span class="ng" style="background:#e2e8f0;color:#334155">🚫 記念品なし</span>' : '';
   const el = document.getElementById('list');
   el.innerHTML = !visits.length ? '<div class="msg">まだ記録はありません</div>' : visits.map((v,i) => {
     const mk = CHKS.filter(([k])=>v[k]).map(([,l])=>'<span class="mk">'+l+'</span>').join('') + (v.kaimono?'<span class="mk">🛒 '+esc(v.kaimono)+'</span>':'') + (v.garapon?'<span class="mk g">ｶﾞﾗﾎﾟﾝ '+esc(garaL(v.garapon))+'</span>':'');
