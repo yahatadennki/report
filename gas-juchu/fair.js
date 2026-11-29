@@ -4,7 +4,7 @@
 const FAIR_SHEET_NAME = 'フェア来店記録';
 const FAIR_HEADERS = ['来店日', '№', '区域', 'MD', '名前', 'ﾊﾟﾅｶｰﾄﾞ入会', 'パナカード用紙記入', '内容',
   'クレジット', '現金', '予定日', 'ｶﾞﾗﾎﾟﾝ', '受付', '時刻', '住所', '電話番号', 'マスタ', '送信ID', '顧客コード', 'カード区分',
-  '予定担当', '予定日時', '予定時間', '予定の内容', 'カレンダーID', '記念品', '買い物', '領収済'];
+  '予定担当', '予定日時', '予定時間', '予定の内容', 'カレンダーID', '記念品', '買い物', '領収済', 'ハンバーグ'];
 const FAIR_COL_ID = 18;
 const FAIR_STAFF_MAIL = {
   '高山': 'yawata51@gmail.com', '伊藤': 'yahata.itou@gmail.com', '服部': 'yahata.hattori@gmail.com',
@@ -123,7 +123,7 @@ function fairGet_(e) {
       date: date, no: r[1], area: r[2], md: !!r[3], name: r[4], panaJoin: !!r[5], panaForm: !!r[6],
       memo: r[7], credit: !!r[8], cash: !!r[9], plan: r[10], garapon: r[11], staff: r[12], time: r[13],
       address: r[14], tel: r[15], inMaster: r[16] === '○', id: r[17], code: r[18], card: r[19],
-      planStaff: r[20], planDate: dt[0] || '', planTime: dt[1] || '', planHours: r[22], planWhat: r[23], calOk: !!r[24], notGiven: r[25] === '未渡し', noGift: r[25] === '対象外', kaimono: r[26] || '', paid: r[27] === '領収済'
+      planStaff: r[20], planDate: dt[0] || '', planTime: dt[1] || '', planHours: r[22], planWhat: r[23], calOk: !!r[24], notGiven: r[25] === '未渡し', noGift: r[25] === '対象外', kaimono: r[26] || '', paid: r[27] === '領収済', ham: r[28] === 'ハンバーグ'
     });
   });
   return fairJson_(out);
@@ -246,7 +246,7 @@ function fairPost_(data) {
       data.staff || '', data.time || '', data.address || '', data.tel || '',
       data.inMaster ? '○' : '新規', sid, data.code || '', data.card || '',
       data.planDate ? (data.planStaff || '') : '', planDT, data.planDate && data.planTime ? (data.planHours || '1') : '',
-      data.planWhat || '', calId, data.noGift ? '対象外' : (data.notGiven ? '未渡し' : ''), data.kaimono || '', data.paid ? '領収済' : ''
+      data.planWhat || '', calId, data.noGift ? '対象外' : (data.notGiven ? '未渡し' : ''), data.kaimono || '', data.paid ? '領収済' : '', data.ham ? 'ハンバーグ' : ''
     ]];
     sh.getRange(row, 1, 1, FAIR_HEADERS.length).setValues(vals);
     return fairJson_({ ok: true, no: no, updated: !!hit, cal: cal });

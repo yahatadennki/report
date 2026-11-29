@@ -82,6 +82,7 @@
   .giftbtn.on { background:#dc2626; border:2px solid #b91c1c; color:#fff; }
   .giftbtn.nog { border-color:#cbd5e1; color:#475569; margin-top:8px; }
   .giftbtn.nog.on { background:#475569; border:2px solid #334155; color:#fff; }
+  #hamBtn.on { background:#b45309; color:#fff; }
   .hambtn { width:100%; padding:12px; margin-top:8px; border:2px solid #b45309; background:#fffbeb; color:#92400e; border-radius:10px; font-size:15px; font-weight:700; }
   #printArea { display:none; }
   @page { size:A4 portrait; margin:15mm; }
@@ -230,6 +231,7 @@
     <div id="detail" style="display:none">
       <button class="giftbtn" id="giftBtn" onclick="togNG('notGiven')"></button>
       <button class="giftbtn nog" id="noGiftBtn" onclick="togNG('noGift')"></button>
+      <button class="hambtn" id="hamBtn" onclick="togF('ham')"></button>
 
       <p class="lbl">区域</p>
       <div class="grid g5" id="areaBtns"></div>
@@ -350,7 +352,7 @@ function giftOut(){
   if (listDate !== TODAY) return false;
   return !!((info && info.remain !== null && info.remain <= 0) || visits.concat(gifts).some(v => v.notGiven));
 }
-function blank(){ return { kind:mode, date:listDate, notGiven:giftOut(), noGift:false, id:'', code:'', card:'', name:'', address:'', tel:'', area:'', inMaster:false, md:false, panaJoin:false, panaForm:false, credit:false, cash:false, garapon:'', plan:'', memo:'', planDate:'', planTime:'', planHours:'1', planWhat:'', planStaff:'', kaimono:'', paid:false }; }
+function blank(){ return { kind:mode, date:listDate, notGiven:giftOut(), noGift:false, ham:false, id:'', code:'', card:'', name:'', address:'', tel:'', area:'', inMaster:false, md:false, panaJoin:false, panaForm:false, credit:false, cash:false, garapon:'', plan:'', memo:'', planDate:'', planTime:'', planHours:'1', planWhat:'', planStaff:'', kaimono:'', paid:false }; }
 
 function start(){
   document.getElementById('pin').style.display = 'none';
@@ -468,7 +470,8 @@ function renderSum(dates, vs, gs, k){
     two('来店で渡した', v => cnt(v, x=>!x.notGiven && !x.noGift)),
     two('配達で渡した', (v, g) => cnt(g, x=>!x.notGiven)),
     two('まだ渡してない', (v, g) => cnt(v, x=>x.notGiven) + cnt(g, x=>x.notGiven)),
-    two('招待状なしで渡さない', v => cnt(v, x=>x.noGift))
+    two('招待状なしで渡さない', v => cnt(v, x=>x.noGift)),
+    two('🍖 ハンバーグ（当たりなし）', v => cnt(v, x=>x.ham))
   ];
   const what = x => x.planWhat || '（内容なし）';
   const planKinds = [...new Set(V.filter(v=>v.planDate).map(what))].map(w => two(w, v => cnt(v, x=>x.planDate && what(x)===w)));
@@ -823,6 +826,10 @@ function renderForm(){
   document.getElementById('planBox').style.display = isGift ? 'none' : 'block';
   const gb = document.getElementById('giftBtn');
   gb.classList.toggle('on', !!form.notGiven);
+  const hb = document.getElementById('hamBtn');
+  hb.style.display = isGift ? 'none' : 'block';
+  hb.classList.toggle('on', !!form.ham);
+  hb.textContent = form.ham ? '🍖 ハンバーグ持っていく（押すと取り消し）' : '🍖 当たってないけどハンバーグを持っていく人は押す';
   const nb = document.getElementById('noGiftBtn');
   nb.style.display = isGift ? 'none' : 'block';
   nb.classList.toggle('on', !!form.noGift);
@@ -897,8 +904,8 @@ function printList(){
   const gift = v => v.noGift ? '記念品なし' : v.notGiven ? 'まだ' : '渡した';
   document.getElementById('printArea').innerHTML =
     '<h1>'+esc(i.name || 'フェア')+'　'+sumMd(listDate)+'　来店一覧（'+L.length+'組）</h1>' +
-    '<table><tr><th>№</th><th>時刻</th><th>区域</th><th>お名前</th><th>住所</th><th>電話</th><th>ﾊﾟﾅ</th><th>記念品</th><th>メモ</th><th class="ck">✓</th></tr>' +
-    L.map(v => '<tr><td>'+esc(v.no||'')+'</td><td>'+esc(v.time||'')+'</td><td>'+esc(v.area||'')+'</td><td>'+esc(v.name||'')+'</td><td>'+esc(v.address||'')+'</td><td>'+esc(v.tel||'')+'</td><td>'+(isPana(v)?'○':'')+'</td><td>'+gift(v)+'</td><td>'+esc(v.memo||'')+'</td><td></td></tr>').join('') +
+    '<table><tr><th>№</th><th>時刻</th><th>区域</th><th>お名前</th><th>住所</th><th>電話</th><th>ﾊﾟﾅ</th><th>記念品</th><th>ﾊﾝﾊﾞｰｸﾞ</th><th>メモ</th><th class="ck">✓</th></tr>' +
+    L.map(v => '<tr><td>'+esc(v.no||'')+'</td><td>'+esc(v.time||'')+'</td><td>'+esc(v.area||'')+'</td><td>'+esc(v.name||'')+'</td><td>'+esc(v.address||'')+'</td><td>'+esc(v.tel||'')+'</td><td>'+(isPana(v)?'○':'')+'</td><td>'+gift(v)+'</td><td>'+(v.ham?'○':'')+'</td><td>'+esc(v.memo||'')+'</td><td></td></tr>').join('') +
     '</table>';
   window.print();
 }
@@ -1034,11 +1041,12 @@ function renderListDays(){
 }
 function renderList2(){
   const ngBadge = v => v.notGiven ? '<span class="ng">🎁 まだ渡してない</span>' : v.noGift ? '<span class="ng" style="background:#e2e8f0;color:#334155">🚫 記念品なし</span>' : '';
+  const hamBadge = v => v.ham ? '<span class="ng" style="background:#fef3c7;color:#92400e">🍖 ハンバーグ</span>' : '';
   const el = document.getElementById('list');
   el.innerHTML = !visits.length ? '<div class="msg">まだ記録はありません</div>' : visits.map((v,i) => {
     const mk = CHKS.filter(([k])=>v[k]).map(([,l])=>'<span class="mk">'+l+'</span>').join('') + (v.kaimono?'<span class="mk">🛒 '+esc(v.kaimono)+'</span>':'') + (v.garapon?'<span class="mk g">ｶﾞﾗﾎﾟﾝ '+esc(garaL(v.garapon))+'</span>':'');
     return '<div class="item'+(isPana(v)?' pa':'')+(v.notGiven?' ngi':'')+'" onclick="editItem(\'raiten\','+i+')"><div class="no">'+esc(v.no||'…')+'</div><div class="b">' +
-      '<div class="n">'+esc(v.area||'')+'　'+esc(v.name)+' 様'+(cardHolder(v.card) ? panaBadge(v.card) : (v.panaJoin ? '<span class="pana">💳 パナカード</span>' : ''))+ngBadge(v)+'</div>' +
+      '<div class="n">'+esc(v.area||'')+'　'+esc(v.name)+' 様'+(cardHolder(v.card) ? panaBadge(v.card) : (v.panaJoin ? '<span class="pana">💳 パナカード</span>' : ''))+ngBadge(v)+hamBadge(v)+'</div>' +
       '<div class="s">'+esc(v.time)+(v.staff?' 受付 '+esc(v.staff):'')+(planText(v)?'　📅 '+esc(planText(v))+(v.planDate&&!v.pend&&!v.calOk?' ⚠未登録':''):'')+'</div>' +
       (mk?'<div>'+mk+'</div>':'') + (v.memo?'<div class="s">'+esc(v.memo)+'</div>':'') + estBadges(v.name) +
       (v.pend?'<div class="pend">⏳ 送信待ち（自動で送ります）</div>':'')+'</div></div>';
