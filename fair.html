@@ -516,6 +516,7 @@ function sumUriage(V, day, allL, dates){
   const vNames = new Set(V.map(v=>norm(v.name)));
   // 約束の日時：商品見積の工事日 → なければフェアで入れた予定
   const dt = (d, t) => d ? sumMd(d.slice(0,10)) + (t && t !== '00:00' ? ' '+t : '') : '';
+  const mitP = V.filter(v => v.planDate && /見積/.test(v.planWhat||'')).sort((p,q) => (p.planDate+(p.planTime||'')).localeCompare(q.planDate+(q.planTime||'')));
   const yak = x => { if (x.kouji) return '🔧 '+dt(x.kouji.slice(0,10), x.kouji.slice(11,16));
     const p = V.find(v => v.planDate && norm(v.name) === norm(x.cust));
     return p ? '📅 '+dt(p.planDate, p.planTime)+(p.planWhat?' '+esc(p.planWhat):'') : ''; };
@@ -531,9 +532,12 @@ function sumUriage(V, day, allL, dates){
     tr(['来店→成約', '', (V.length ? (Math.round(seiV / V.length * 1000) / 10)+'%' : '—')+'（'+seiV+'組）']) + '</table>' +
     (dates||[day]).filter(d => d <= TODAY).map(d => seiList(sei(L.filter(x => x.made === d)), '🎉 '+sumMd(d)+' に成約した商品')).join('') + seiList(sei(L), '🎉 '+allL+'で成約した商品', yak) +
     (kinds.length ? '<table class="sumt"><tr><th>品目</th><th>成約 '+md+'</th><th>成約 合計</th><th>見積中 合計</th></tr>'+kinds.map(tr).join('')+'</table>' : '') +
-    (DL.length ? '<table class="sumt"><tr><th>'+md+'の見積</th><th>担当</th><th>金額</th><th></th></tr>' +
-      DL.map(x => tr([esc(x.cust)+(vNames.has(norm(x.cust))?'':' <span style="font-size:11px;color:#888">（来店なし）</span>'), esc(x.tantou), x.plan&&!x.seiyaku?'プラン':yen(x.total), x.seiyaku?'🎉成約':'見積'])).join('') + '</table>'
-      : '<div class="msg">'+md+'に作った見積はありません</div>') +
+    (est(DL).length ? '<table class="sumt"><tr><th>'+md+'のまだ成約していない見積</th><th>担当</th><th>金額</th></tr>' +
+      est(DL).map(x => tr([esc(x.cust)+(vNames.has(norm(x.cust))?'':' <span style="font-size:11px;color:#888">（来店なし）</span>'), esc(x.tantou), x.plan?'プラン':yen(x.total)])).join('') + '</table>'
+      : '<div class="msg">'+md+'のまだ成約していない見積はありません</div>') +
+    (mitP.length ? '<table class="sumt"><tr><th>📝 見積の予定（'+allL.replace('合計','')+'）</th><th>日時</th><th>担当</th></tr>' +
+      mitP.map(v => tr([esc(v.name), dt(v.planDate, v.planTime), esc(v.planStaff||'')])).join('') + '</table>'
+      : '<div class="msg">見積の予定はありません</div>') +
     '<div class="msg" style="margin-bottom:12px">シート「フェア売上」にも書き出しています。成約＝工事日か「発注済・在庫」が入った見積。</div>';
 }
 /* ---------- フェア日報（1日1枚。数字は自動、ひとことだけ書く） ---------- */
