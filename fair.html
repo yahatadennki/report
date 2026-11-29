@@ -505,7 +505,7 @@ function seiList(a, title, yak){
   return lbl + (yak && nY ? '<div class="msg" style="color:#dc2626;font-weight:700">⚠ まだ約束していない人：'+nY+'件</div>' : '') +
     '<table class="sumt"><tr><th>お客様</th><th>商品</th><th>金額</th>'+(yak?'<th>約束の日時</th>':'')+'</tr>' +
     a.map(x => '<tr><td>'+esc(x.cust)+'<br><span style="font-size:11px;color:#888">'+esc(x.tantou)+'</span></td><td style="text-align:left">'+g(x)+'</td><td>'+yen(x.total)+'</td>'+(yak?yc(x):'')+'</tr>').join('') +
-    '<tr class="tot"><td>合計 '+a.length+'件</td><td style="text-align:left">商品 '+cnt+'台</td><td>'+yen(sum)+'</td>'+(yak?'<td></td>':'')+'</tr></table>';
+    '<tr class="tot"><td>合計'+(yak?'':' '+a.length+'件')+'</td><td style="text-align:left">'+(yak?'':'商品 '+cnt+'台')+'</td><td>'+yen(sum)+'</td>'+(yak?'<td></td>':'')+'</tr></table>';
 }
 function sumUriage(V, day, allL, dates){
   const lbl = t => '<p class="lbl" style="margin-top:4px">'+t+'</p>';
