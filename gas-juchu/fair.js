@@ -360,6 +360,31 @@ function infoRead_() {
   return o;
 }
 
+// 終わったフェアは「フェア履歴」に残す（次のフェアに書き換えても、集計で前のフェアを選んで見られる）
+const HIST_SHEET_NAME = 'フェア履歴';
+function histSheet_() {
+  const ss = fairSS_();
+  let sh = ss.getSheetByName(HIST_SHEET_NAME);
+  if (!sh) {
+    sh = ss.insertSheet(HIST_SHEET_NAME);
+    sh.getRange(1, 1, 1, INFO_KEYS.length).setValues([INFO_KEYS.map(function(k) { return k[1]; })]).setFontWeight('bold').setBackground('#fde68a');
+    sh.getRange('A:Z').setNumberFormat('@');
+  }
+  return sh;
+}
+function histRead_(cur) {
+  const sh = histSheet_(), lr = sh.getLastRow();
+  let list = lr >= 2 ? sh.getRange(2, 1, lr - 1, INFO_KEYS.length).getDisplayValues().map(function(r) {
+    const o = {}; INFO_KEYS.forEach(function(k, i) { o[k[0]] = String(r[i] || '').replace(/\//g, '-'); }); return o;
+  }).filter(function(o) { return o.start; }) : [];
+  const today = Utilities.formatDate(new Date(), 'Asia/Tokyo', 'yyyy-MM-dd');
+  if (cur && cur.start && cur.end && cur.end < today && !list.some(function(o) { return o.start === cur.start; })) {
+    sh.appendRow(INFO_KEYS.map(function(k) { return String(cur[k[0]] || ''); }));
+    list.push(cur);
+  }
+  return list;
+}
+
 // 期間中（開始日〜終了日、未設定なら全部）の来店数・記念品を渡した数
 function fairInfoGet_() {
   const info = infoRead_();
@@ -384,7 +409,7 @@ function fairInfoGet_() {
   });
   const total = Number(String(info.gifts).replace(/[^\d]/g, '')) || 0;
   return fairJson_({ ok: true, info: info, raiten: raiten, haitatsu: giftRows, given: given, notGiven: notGiven,
-    remain: total ? total - given : null, people: people });
+    remain: total ? total - given : null, people: people, history: histRead_(info) });
 }
 
 function fairInfoSave_(data) {

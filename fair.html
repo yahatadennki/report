@@ -193,6 +193,7 @@
 
   <div class="box" id="sumBox" style="display:none">
     <p class="lbl">📊 期間の集計</p>
+    <select id="sumFair" style="display:none;margin-bottom:8px" onchange="sumPick=this.value;loadSum();renderListDays()"></select>
     <button class="hambtn" style="margin:0 0 10px" onclick="printSum()">🖨️ 集計を印刷（A4縦）</button>
     <div id="sumBody"><div class="msg">⏳ 集計しています…</div></div>
     <button class="sub" onclick="toggleSum(false)">閉じる</button>
@@ -401,8 +402,8 @@ async function loadInfo(){
   try { showInfo(await (await fetch(GAS+'?action=fairInfo')).json()); } catch(e){}
 }
 /* ---------- 期間の集計（開始日〜終了日の毎日を読んで合計） ---------- */
-function sumDates(){
-  const i = (info && info.info) || {};
+function sumDates(fi){
+  const i = fi || (info && info.info) || {};
   if (!i.start) return [TODAY];
   const out = [], end = i.end || TODAY;
   for (let d = new Date(i.start+'T00:00:00'); ymd(d) <= end && out.length < 31; d.setDate(d.getDate()+1)) out.push(ymd(d));
@@ -414,16 +415,30 @@ function toggleSum(open){
   box.style.display = show ? 'block' : 'none';
   if (show){ box.scrollIntoView({behavior:'smooth', block:'start'}); loadSum(); }
 }
-let sumD = null, sumDay = '';
+let sumD = null, sumDay = '', sumPick = '';   // sumPick＝見るフェアの開始日（空＝今のフェア）
+// 今のフェア＋終わったフェア（フェア履歴）から選ぶ
+function sumFairs(){
+  const cur = (info && info.info) || {};
+  const h = ((info && info.history) || []).filter(o => o.start && o.start !== cur.start).sort((a,b) => b.start.localeCompare(a.start));
+  return [cur].concat(h);
+}
+function drawFairSel(){
+  const el = document.getElementById('sumFair'), fs = sumFairs();
+  el.style.display = fs.length > 1 ? 'block' : 'none';
+  el.innerHTML = fs.map((o, k) => '<option value="'+(k ? esc(o.start) : '')+'"'+((k ? o.start : '') === sumPick ? ' selected' : '')+'>'+(k ? '' : '今のフェア：')+esc(o.name||'フェア')+'（'+sumMd(o.start)+'〜）</option>').join('');
+}
 async function loadSum(){
   const body = document.getElementById('sumBody');
   body.innerHTML = '<div class="msg">⏳ 集計しています…</div>';
   try {
     if (!info) await loadInfo();
-    const dates = sumDates();
+    drawFairSel();
+    const fi = sumFairs().find(o => sumPick && o.start === sumPick) || (info && info.info) || {};
+    const dates = sumDates(fi);
     const get = a => Promise.all(dates.map(d => fetch(GAS+'?action='+a+'&date='+d).then(r=>r.json())));
-    const [vs, gs] = await Promise.all([get('fairList'), get('fairGiftList'), loadUriage(true)]);
-    sumD = { dates, vs, gs };
+    const ur = sumPick ? fetch(SHOHIN+'?action=fairUriage&pin=7860&start='+fi.start+'&end='+(fi.end||fi.start)).then(r=>r.json()).catch(()=>null) : loadUriage(true);
+    const [vs, gs, u] = await Promise.all([get('fairList'), get('fairGiftList'), ur]);
+    sumD = { dates, vs, gs, fi, u: (u && u.ok) ? u : null };
     if (!dates.includes(sumDay)) sumDay = dates.includes(TODAY) ? TODAY : (dates.filter(d => d <= TODAY).pop() || dates[0]);
     drawSum();
   } catch(e){ body.innerHTML = '<div class="msg" style="color:#dc2626">⚠ 集計を読み込めませんでした <button onclick="loadSum()">もう一度</button></div>'; }
@@ -431,11 +446,11 @@ async function loadSum(){
 const sumMd = d => { const x = new Date(d+'T00:00:00'); return (x.getMonth()+1)+'/'+x.getDate()+'('+'日月火水木金土'[x.getDay()]+')'; };
 function drawSum(){
   const { dates, vs, gs } = sumD;
-  document.getElementById('sumBody').innerHTML = renderSum(dates, vs, gs);
+  document.getElementById('sumBody').innerHTML = renderSum(dates, vs, gs, sumD.fi, sumD.u);
 }
 // 全部の日と期間の合計を横に並べる
-function renderSum(dates, vs, gs){
-  const i = info.info || {}, num = s => Number(String(s||'').replace(/[^\d]/g,'')) || 0;
+function renderSum(dates, vs, gs, fi, U){
+  const i = fi || info.info || {}, num = s => Number(String(s||'').replace(/[^\d]/g,'')) || 0;
   const inv = num(i.invites), tot = num(i.gifts);
   const V = [].concat(...vs), G = [].concat(...gs);
   const pct = (a, b) => b ? (Math.round(a / b * 1000) / 10) + '%' : '—';
@@ -479,7 +494,7 @@ function renderSum(dates, vs, gs){
   const garaRows = GARA.map(g => two(g ? garaL(g) : 'なし・未入力', v => cnt(v, x=>(x.garapon||'')===g)));
   return '<div class="msg" style="margin-bottom:6px">'+esc(i.name||'')+'　'+md(dates[0])+(dates.length>1?'〜'+md(dates[dates.length-1]):'')+'（'+dates.length+'日間）</div>' +
     table(H, main) +
-    sumUriage(V, dates, allL) +
+    sumUriage(V, dates, allL, U) +
     lbl('記念品') + table(H, gift, two('渡した合計', givenOf)) +
     lbl('来店の中身（かっこ＝来店の中で何%）') + table(H, items) +
     (planKinds.length ? lbl('予定の内容') + table(H, planKinds) : '') +
@@ -500,7 +515,7 @@ function seiList(a, title, yak){
     a.map(x => '<tr><td>'+esc(x.cust)+'<br><span style="font-size:11px;color:#888">'+esc(x.tantou)+'</span></td><td style="text-align:left">'+g(x)+'</td><td>'+yen(x.total)+'</td>'+(yak?yc(x):'')+'</tr>').join('') +
     '<tr class="tot"><td>合計'+(yak?'':' '+a.length+'件')+'</td><td style="text-align:left">'+(yak?'':'商品 '+cnt+'台')+'</td><td>'+yen(sum)+'</td>'+(yak?'<td></td>':'')+'</tr></table>';
 }
-function sumUriage(V, dates, allL){
+function sumUriage(V, dates, allL, uriage){
   const lbl = t => '<p class="lbl" style="margin-top:4px">'+t+'</p>';
   if (!uriage) return lbl('💴 売上（商品見積）') + '<div class="msg" style="color:#dc2626">⚠ 売上を読み込めませんでした（受注日報のスクリプトで「フェア売上の許可」を一度実行してください）</div>';
   const L = uriage.list, ofDay = d => L.filter(x => x.made === d);
@@ -1050,7 +1065,7 @@ function renderList(){
 }
 // 一覧の上の日付ボタン（基本情報を読んだあとにも描き直す）
 function renderListDays(){
-  const ds = sumDates().filter(d => d <= TODAY);
+  const ds = sumDates(sumPick ? sumFairs().find(o => o.start === sumPick) : null).filter(d => d <= TODAY);
   if (!ds.includes(TODAY)) ds.push(TODAY);
   document.getElementById('listDays').innerHTML = ds.length < 2 ? '' : ds.map(d =>
     '<button class="'+(d===listDate?'on':'')+'" onclick="pickListDay(\''+d+'\')">'+(d===TODAY?'今日 ':'')+sumMd(d)+'</button>').join('');
