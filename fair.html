@@ -901,7 +901,7 @@ function printList(){
   const i = (info && info.info) || {};
   const L = visits.slice().sort((a,b) => (Number(a.no)||9999) - (Number(b.no)||9999));
   if (!L.length){ toast('この日の来店はまだありません'); return; }
-  const gift = v => v.noGift ? 'なし' : v.notGiven ? '×' : '○';
+  const gift = v => v.noGift ? 'なし' : v.notGiven ? '×' : '';
   document.getElementById('printArea').innerHTML =
     '<h1>'+esc(i.name || 'フェア')+'　'+sumMd(listDate)+'　来店一覧（'+L.length+'組）</h1>' +
     '<table><tr><th>№</th><th>時刻</th><th>区域</th><th>お名前</th><th>住所</th><th>電話</th><th>ﾊﾟﾅ</th><th>記念品</th><th>ｶﾞﾗﾎﾟﾝ</th><th>メモ</th></tr>' +
