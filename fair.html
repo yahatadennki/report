@@ -1066,7 +1066,8 @@ function renderList(){
 // 一覧の上の日付ボタン（基本情報を読んだあとにも描き直す）
 function renderListDays(){
   const ds = sumDates(sumPick ? sumFairs().find(o => o.start === sumPick) : null).filter(d => d <= TODAY);
-  if (!ds.includes(TODAY)) ds.push(TODAY);
+  if (!ds.length) ds.push(TODAY);   // フェアが始まる前は今日だけ。終わったあとは今日を出さない
+  if (!ds.includes(listDate)){ const d = ds[ds.length-1]; setTimeout(() => pickListDay(d), 0); listDate = d; }
   document.getElementById('listDays').innerHTML = ds.length < 2 ? '' : ds.map(d =>
     '<button class="'+(d===listDate?'on':'')+'" onclick="pickListDay(\''+d+'\')">'+(d===TODAY?'今日 ':'')+sumMd(d)+'</button>').join('');
   const ttl = listDate === TODAY ? '本日の' : sumMd(listDate)+'の';
