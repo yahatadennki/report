@@ -494,15 +494,18 @@ function renderSum(dates, vs, gs, k){
     lbl('日別') + table(['日','来店','配達で記念品','来店の累計','来店率'], dayRows, ['合計', V.length, G.length, V.length, pct(V.length, inv)]);
 }
 // 成約した見積ごとに「お客様・商品・金額」と合計
-function seiList(a, title){
+function seiList(a, title, yak){
   const lbl = '<p class="lbl" style="margin-top:4px">'+title+'</p>';
   if (!a.length) return lbl + '<div class="msg">成約はまだありません</div>';
   const g = x => (x.goods||[]).map(it => esc(it.n)+' <span style="font-size:11px;color:#888">'+esc(it.c)+'</span>'+(it.q>1?' ×'+it.q:'')).join('<br>') || '<span style="color:#888">（工事・部材など）</span>';
   const cnt = a.reduce((t,x) => t + (x.goods||[]).reduce((s,it) => s + (Number(it.q)||1), 0), 0);
   const sum = a.reduce((t,x) => t + (Number(x.total)||0), 0);
-  return lbl + '<table class="sumt"><tr><th>お客様</th><th>商品</th><th>金額</th></tr>' +
-    a.map(x => '<tr><td>'+esc(x.cust)+'<br><span style="font-size:11px;color:#888">'+esc(x.tantou)+'</span></td><td style="text-align:left">'+g(x)+'</td><td>'+yen(x.total)+'</td></tr>').join('') +
-    '<tr class="tot"><td>合計 '+a.length+'件</td><td style="text-align:left">商品 '+cnt+'台</td><td>'+yen(sum)+'</td></tr></table>';
+  const yc = x => '<td style="text-align:left;white-space:nowrap">'+(yak(x) || '<b style="color:#dc2626">⚠ まだ</b>')+'</td>';
+  const nY = yak ? a.filter(x => !yak(x)).length : 0;
+  return lbl + (yak && nY ? '<div class="msg" style="color:#dc2626;font-weight:700">⚠ まだ約束していない人：'+nY+'件</div>' : '') +
+    '<table class="sumt"><tr><th>お客様</th><th>商品</th><th>金額</th>'+(yak?'<th>約束の日時</th>':'')+'</tr>' +
+    a.map(x => '<tr><td>'+esc(x.cust)+'<br><span style="font-size:11px;color:#888">'+esc(x.tantou)+'</span></td><td style="text-align:left">'+g(x)+'</td><td>'+yen(x.total)+'</td>'+(yak?yc(x):'')+'</tr>').join('') +
+    '<tr class="tot"><td>合計 '+a.length+'件</td><td style="text-align:left">商品 '+cnt+'台</td><td>'+yen(sum)+'</td>'+(yak?'<td></td>':'')+'</tr></table>';
 }
 function sumUriage(V, day, allL, dates){
   const lbl = t => '<p class="lbl" style="margin-top:4px">'+t+'</p>';
@@ -511,6 +514,11 @@ function sumUriage(V, day, allL, dates){
   const sum = a => a.reduce((t,x)=>t+(Number(x.total)||0),0);
   const sei = a => a.filter(x=>x.seiyaku), est = a => a.filter(x=>!x.seiyaku);
   const vNames = new Set(V.map(v=>norm(v.name)));
+  // 約束の日時：商品見積の工事日 → なければフェアで入れた予定
+  const dt = (d, t) => d ? sumMd(d.slice(0,10)) + (t && t !== '00:00' ? ' '+t : '') : '';
+  const yak = x => { if (x.kouji) return '🔧 '+dt(x.kouji.slice(0,10), x.kouji.slice(11,16));
+    const p = V.find(v => v.planDate && norm(v.name) === norm(x.cust));
+    return p ? '📅 '+dt(p.planDate, p.planTime)+(p.planWhat?' '+esc(p.planWhat):'') : ''; };
   const seiV = sei(L).filter(x=>vNames.has(norm(x.cust))).length;
   const kc = (a, k) => a.reduce((t,x)=>t+(x.kinds[k]||0),0);
   const tr = r => '<tr>'+r.map(c=>'<td>'+c+'</td>').join('')+'</tr>';
@@ -521,7 +529,7 @@ function sumUriage(V, day, allL, dates){
     tr(['成約', sei(DL).length+'件 '+yen(sum(sei(DL))), sei(L).length+'件 '+yen(sum(sei(L)))]) +
     tr(['見積中', est(DL).length+'件 '+yen(sum(est(DL))), est(L).length+'件 '+yen(sum(est(L)))]) +
     tr(['来店→成約', '', (V.length ? (Math.round(seiV / V.length * 1000) / 10)+'%' : '—')+'（'+seiV+'組）']) + '</table>' +
-    (dates||[day]).filter(d => d <= TODAY).map(d => seiList(sei(L.filter(x => x.made === d)), '🎉 '+sumMd(d)+' に成約した商品')).join('') + seiList(sei(L), '🎉 '+allL+'で成約した商品') +
+    (dates||[day]).filter(d => d <= TODAY).map(d => seiList(sei(L.filter(x => x.made === d)), '🎉 '+sumMd(d)+' に成約した商品')).join('') + seiList(sei(L), '🎉 '+allL+'で成約した商品', yak) +
     (kinds.length ? '<table class="sumt"><tr><th>品目</th><th>成約 '+md+'</th><th>成約 合計</th><th>見積中 合計</th></tr>'+kinds.map(tr).join('')+'</table>' : '') +
     (DL.length ? '<table class="sumt"><tr><th>'+md+'の見積</th><th>担当</th><th>金額</th><th></th></tr>' +
       DL.map(x => tr([esc(x.cust)+(vNames.has(norm(x.cust))?'':' <span style="font-size:11px;color:#888">（来店なし）</span>'), esc(x.tantou), x.plan&&!x.seiyaku?'プラン':yen(x.total), x.seiyaku?'🎉成約':'見積'])).join('') + '</table>'
