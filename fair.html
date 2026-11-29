@@ -485,7 +485,7 @@ function renderSum(dates, vs, gs, k){
   const garaRows = GARA.map(g => two(g ? garaL(g) : 'なし・未入力', v => cnt(v, x=>(x.garapon||'')===g)));
   return '<div class="msg" style="margin-bottom:6px">'+esc(i.name||'')+'　'+md(dates[0])+(dates.length>1?'〜'+md(dates[dates.length-1]):'')+'（'+dates.length+'日間）</div>' +
     table(H, main) +
-    sumUriage(V, day, allL) +
+    sumUriage(V, day, allL, dates) +
     lbl('記念品') + table(H, gift, ['渡した合計', fut ? '—' : givenOf(D, DG), givenOf(V, G)]) +
     lbl('来店の中身（かっこ＝来店の中で何%）') + table(H, items) +
     (planKinds.length ? lbl('予定の内容') + table(H, planKinds) : '') +
@@ -504,7 +504,7 @@ function seiList(a, title){
     a.map(x => '<tr><td>'+esc(x.cust)+'<br><span style="font-size:11px;color:#888">'+esc(x.tantou)+'</span></td><td style="text-align:left">'+g(x)+'</td><td>'+yen(x.total)+'</td></tr>').join('') +
     '<tr class="tot"><td>合計 '+a.length+'件</td><td style="text-align:left">商品 '+cnt+'台</td><td>'+yen(sum)+'</td></tr></table>';
 }
-function sumUriage(V, day, allL){
+function sumUriage(V, day, allL, dates){
   const lbl = t => '<p class="lbl" style="margin-top:4px">'+t+'</p>';
   if (!uriage) return lbl('💴 売上（商品見積）') + '<div class="msg" style="color:#dc2626">⚠ 売上を読み込めませんでした（受注日報のスクリプトで「フェア売上の許可」を一度実行してください）</div>';
   const L = uriage.list, DL = L.filter(x => x.made === day);
@@ -521,7 +521,7 @@ function sumUriage(V, day, allL){
     tr(['成約', sei(DL).length+'件 '+yen(sum(sei(DL))), sei(L).length+'件 '+yen(sum(sei(L)))]) +
     tr(['見積中', est(DL).length+'件 '+yen(sum(est(DL))), est(L).length+'件 '+yen(sum(est(L)))]) +
     tr(['来店→成約', '', (V.length ? (Math.round(seiV / V.length * 1000) / 10)+'%' : '—')+'（'+seiV+'組）']) + '</table>' +
-    seiList(sei(DL), '🎉 '+md+' に成約した商品') + seiList(sei(L), '🎉 '+allL+'で成約した商品') +
+    (dates||[day]).filter(d => d <= TODAY).map(d => seiList(sei(L.filter(x => x.made === d)), '🎉 '+sumMd(d)+' に成約した商品')).join('') + seiList(sei(L), '🎉 '+allL+'で成約した商品') +
     (kinds.length ? '<table class="sumt"><tr><th>品目</th><th>成約 '+md+'</th><th>成約 合計</th><th>見積中 合計</th></tr>'+kinds.map(tr).join('')+'</table>' : '') +
     (DL.length ? '<table class="sumt"><tr><th>'+md+'の見積</th><th>担当</th><th>金額</th><th></th></tr>' +
       DL.map(x => tr([esc(x.cust)+(vNames.has(norm(x.cust))?'':' <span style="font-size:11px;color:#888">（来店なし）</span>'), esc(x.tantou), x.plan&&!x.seiyaku?'プラン':yen(x.total), x.seiyaku?'🎉成約':'見積'])).join('') + '</table>'
