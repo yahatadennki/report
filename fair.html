@@ -95,7 +95,7 @@
     #printArea th, #printArea td { border:1px solid #333; padding:3px 4px; vertical-align:top; }
     #printArea th { background:#eee; }
     #printArea tr { break-inside:avoid; }
-    #printArea .ck { width:36px; }
+    #printArea .nm { white-space:nowrap; font-size:13px; font-weight:700; }
   }
   .nogift { margin-top:8px; font-size:13px; font-weight:700; }
   .nogift:empty { display:none; }
@@ -904,8 +904,8 @@ function printList(){
   const gift = v => v.noGift ? '記念品なし' : v.notGiven ? 'まだ' : '渡した';
   document.getElementById('printArea').innerHTML =
     '<h1>'+esc(i.name || 'フェア')+'　'+sumMd(listDate)+'　来店一覧（'+L.length+'組）</h1>' +
-    '<table><tr><th>№</th><th>時刻</th><th>区域</th><th>お名前</th><th>住所</th><th>電話</th><th>ﾊﾟﾅ</th><th>記念品</th><th>ﾊﾝﾊﾞｰｸﾞ</th><th>メモ</th><th class="ck">✓</th></tr>' +
-    L.map(v => '<tr><td>'+esc(v.no||'')+'</td><td>'+esc(v.time||'')+'</td><td>'+esc(v.area||'')+'</td><td>'+esc(v.name||'')+'</td><td>'+esc(v.address||'')+'</td><td>'+esc(v.tel||'')+'</td><td>'+(isPana(v)?'○':'')+'</td><td>'+gift(v)+'</td><td>'+(v.ham?'○':'')+'</td><td>'+esc(v.memo||'')+'</td><td></td></tr>').join('') +
+    '<table><tr><th>№</th><th>時刻</th><th>区域</th><th>お名前</th><th>住所</th><th>電話</th><th>ﾊﾟﾅ</th><th>記念品</th><th>ﾊﾝﾊﾞｰｸﾞ</th><th>メモ</th></tr>' +
+    L.map(v => '<tr><td>'+esc(v.no||'')+'</td><td>'+esc(v.time||'')+'</td><td>'+esc(v.area||'')+'</td><td class="nm">'+esc(v.name||'')+'</td><td>'+esc(v.address||'')+'</td><td>'+esc(v.tel||'')+'</td><td>'+(isPana(v)?'○':'')+'</td><td>'+gift(v)+'</td><td>'+(v.ham?'○':'')+'</td><td>'+esc(v.memo||'')+'</td></tr>').join('') +
     '</table>';
   window.print();
 }
