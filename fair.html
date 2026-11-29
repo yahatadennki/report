@@ -89,11 +89,12 @@
     body > *:not(#printArea) { display:none !important; }
     body { background:#fff !important; padding:0 !important; }
     #printArea { display:block; text-align:center; font-family:sans-serif; color:#111; }
-    #printArea .t { font-size:64px; font-weight:900; margin:30mm 0 8mm; letter-spacing:4px; }
-    #printArea .s { font-size:22px; margin-bottom:24mm; }
-    #printArea .n { font-size:48px; font-weight:800; border-bottom:2px solid #111; display:inline-block; min-width:60%; padding:0 10mm 4mm; margin-bottom:10mm; }
-    #printArea .a { font-size:18px; line-height:1.8; }
-    #printArea .f { font-size:20px; margin-top:40mm; }
+    #printArea h1 { font-size:18px; margin:0 0 6px; text-align:left; }
+    #printArea table { width:100%; border-collapse:collapse; font-size:11px; text-align:left; }
+    #printArea th, #printArea td { border:1px solid #333; padding:3px 4px; vertical-align:top; }
+    #printArea th { background:#eee; }
+    #printArea tr { break-inside:avoid; }
+    #printArea .ck { width:36px; }
   }
   .nogift { margin-top:8px; font-size:13px; font-weight:700; }
   .nogift:empty { display:none; }
@@ -229,7 +230,6 @@
     <div id="detail" style="display:none">
       <button class="giftbtn" id="giftBtn" onclick="togNG('notGiven')"></button>
       <button class="giftbtn nog" id="noGiftBtn" onclick="togNG('noGift')"></button>
-      <button class="hambtn" onclick="printHam()">🖨️ ハンバーグの紙を印刷（A4縦）</button>
 
       <p class="lbl">区域</p>
       <div class="grid g5" id="areaBtns"></div>
@@ -278,6 +278,7 @@
   <div class="box">
     <p class="lbl"><span id="listTtl">本日の</span>来店一覧（タップで変更）</p>
     <div class="days" id="listDays"></div>
+    <button class="hambtn" onclick="printList()">🖨️ この日の来店一覧を印刷（A4縦）</button>
     <div id="list"><div class="msg">読み込み中…</div></div>
   </div>
 
@@ -889,13 +890,16 @@ function renderPlan(){
 }
 // 記念品：まだ渡してない／招待状なしで渡さない（どちらか一方）
 function togNG(k){ const on = !form[k]; form.notGiven = false; form.noGift = false; form[k] = on; renderForm(); }
-function printHam(){
-  const i = (info && info.info) || {}, d = form.date || TODAY;
+function printList(){
+  const i = (info && info.info) || {};
+  const L = visits.slice().sort((a,b) => (Number(a.no)||9999) - (Number(b.no)||9999));
+  if (!L.length){ toast('この日の来店はまだありません'); return; }
+  const gift = v => v.noGift ? '記念品なし' : v.notGiven ? 'まだ' : '渡した';
   document.getElementById('printArea').innerHTML =
-    '<div class="t">ハンバーグ</div><div class="s">'+esc(i.name || 'フェア')+'　ご来店ありがとうございます</div>' +
-    '<div class="n">'+esc(form.name||'')+'　様</div>' +
-    '<div class="a">'+esc(form.address||'')+(form.tel ? '<br>'+esc(form.tel) : '')+'</div>' +
-    '<div class="f">'+sumMd(d)+'　ヤハタ電機商会</div>';
+    '<h1>'+esc(i.name || 'フェア')+'　'+sumMd(listDate)+'　来店一覧（'+L.length+'組）</h1>' +
+    '<table><tr><th>№</th><th>時刻</th><th>区域</th><th>お名前</th><th>住所</th><th>電話</th><th>ﾊﾟﾅ</th><th>記念品</th><th>メモ</th><th class="ck">✓</th></tr>' +
+    L.map(v => '<tr><td>'+esc(v.no||'')+'</td><td>'+esc(v.time||'')+'</td><td>'+esc(v.area||'')+'</td><td>'+esc(v.name||'')+'</td><td>'+esc(v.address||'')+'</td><td>'+esc(v.tel||'')+'</td><td>'+(isPana(v)?'○':'')+'</td><td>'+gift(v)+'</td><td>'+esc(v.memo||'')+'</td><td></td></tr>').join('') +
+    '</table>';
   window.print();
 }
 function togPaid(){ form.paid = !form.paid; renderPlan(); }
