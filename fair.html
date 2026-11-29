@@ -326,7 +326,7 @@ function setMode(m){
   if (form && !form.id) form.kind = m;   // 入力途中なら切り替え先として記録
   renderForm();
 }
-function blank(){ return { kind:mode, notGiven:false, id:'', code:'', card:'', name:'', address:'', tel:'', area:'', inMaster:false, md:false, panaJoin:false, panaForm:false, credit:false, cash:false, garapon:'', plan:'', memo:'', planDate:'', planTime:'', planHours:'1', planWhat:'', planStaff:'', kaimono:'', paid:false }; }
+function blank(){ return { kind:mode, date:listDate, notGiven:false, id:'', code:'', card:'', name:'', address:'', tel:'', area:'', inMaster:false, md:false, panaJoin:false, panaForm:false, credit:false, cash:false, garapon:'', plan:'', memo:'', planDate:'', planTime:'', planHours:'1', planWhat:'', planStaff:'', kaimono:'', paid:false }; }
 
 function start(){
   document.getElementById('pin').style.display = 'none';
@@ -822,7 +822,8 @@ function renderForm(){
   const me = document.getElementById('memo');
   if (me.value !== form.memo) me.value = form.memo;
   renderPlan();
-  document.getElementById('goBtn').textContent = editing ? '変更を保存する' : (isGift ? '🚚 配達で記念品を記録する' : '来店を記録する');
+  const past = !editing && form.date && form.date !== TODAY ? '【'+sumMd(form.date)+'の分】' : '';
+  document.getElementById('goBtn').textContent = editing ? '変更を保存する' : past + (isGift ? '🚚 配達で記念品を記録する' : '来店を記録する');
   document.getElementById('goBtn').classList.toggle('blue', editing);
   const dupGo = !editing && form.dupOk && dups.length;
   document.getElementById('goBtn').classList.toggle('dupgo', !!dupGo);
@@ -893,7 +894,7 @@ async function submitVisit(){
     toast('⚠ 重複しています：'+dupText(dupsOf(form)));
     return;
   }
-  if (!editing && listDate !== TODAY){ listDate = TODAY; visits = []; gifts = []; setTimeout(loadList, 0); }   // 新しい記録は今日の一覧に戻す
+  if (!editing && (form.date || TODAY) !== listDate){ listDate = form.date || TODAY; visits = []; gifts = []; setTimeout(loadList, 0); }   // 記録した日の一覧を出す
   const isGift = form.kind === 'gift';
   if (isGift) Object.assign(form, { planDate:'', planTime:'', planStaff:'', planWhat:'', paid:false, kaimono:'' });   // 配達は予定なし
   const arr = isGift ? gifts : visits;
