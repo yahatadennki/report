@@ -95,6 +95,11 @@
     #printArea th, #printArea td { border:1px solid #333; padding:3px 4px; vertical-align:top; }
     #printArea th { background:#eee; }
     #printArea tr { break-inside:avoid; }
+    #printArea .days, #printArea button { display:none !important; }
+    #printArea .sumt { font-size:11px; margin-bottom:6px; break-inside:avoid; }
+    #printArea .sumt td, #printArea .sumt th { text-align:right; padding:2px 4px; }
+    #printArea .sumt td:first-child, #printArea .sumt th:first-child { text-align:left; }
+    #printArea .lbl, #printArea .msg { text-align:left; font-size:12px; margin:6px 0 2px; font-weight:700; }
     #printArea .nm { white-space:nowrap; font-size:15px; font-weight:700; }
   }
   .nogift { margin-top:8px; font-size:13px; font-weight:700; }
@@ -188,6 +193,7 @@
 
   <div class="box" id="sumBox" style="display:none">
     <p class="lbl">📊 期間の集計</p>
+    <button class="hambtn" style="margin:0 0 10px" onclick="printSum()">🖨️ 集計を印刷（A4縦・選んでいる日と合計）</button>
     <div id="sumBody"><div class="msg">⏳ 集計しています…</div></div>
     <button class="sub" onclick="toggleSum(false)">閉じる</button>
   </div>
@@ -897,6 +903,11 @@ function renderPlan(){
 }
 // 記念品：まだ渡してない／招待状なしで渡さない（どちらか一方）
 function togNG(k){ const on = !form[k]; form.notGiven = false; form.noGift = false; form[k] = on; renderForm(); }
+function printSum(){
+  if (!sumD){ toast('集計を読み込んでから押してください'); return; }
+  document.getElementById('printArea').innerHTML = '<h1>📊 フェア集計</h1>' + document.getElementById('sumBody').innerHTML;
+  window.print();
+}
 function printList(){
   const i = (info && info.info) || {};
   const L = visits.slice().sort((a,b) => (Number(a.no)||9999) - (Number(b.no)||9999));
