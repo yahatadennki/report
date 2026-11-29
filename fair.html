@@ -326,7 +326,7 @@ function setMode(m){
   if (form && !form.id) form.kind = m;   // 入力途中なら切り替え先として記録
   renderForm();
 }
-function blank(){ return { kind:mode, date:listDate, notGiven:false, id:'', code:'', card:'', name:'', address:'', tel:'', area:'', inMaster:false, md:false, panaJoin:false, panaForm:false, credit:false, cash:false, garapon:'', plan:'', memo:'', planDate:'', planTime:'', planHours:'1', planWhat:'', planStaff:'', kaimono:'', paid:false }; }
+function blank(){ return { kind:mode, date:listDate, notGiven:!!(info && info.remain !== null && info.remain <= 0 && listDate === TODAY), id:'', code:'', card:'', name:'', address:'', tel:'', area:'', inMaster:false, md:false, panaJoin:false, panaForm:false, credit:false, cash:false, garapon:'', plan:'', memo:'', planDate:'', planTime:'', planHours:'1', planWhat:'', planStaff:'', kaimono:'', paid:false }; }
 
 function start(){
   document.getElementById('pin').style.display = 'none';
