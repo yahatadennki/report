@@ -304,7 +304,7 @@ const AUTH_KEY = 'fair_auth_v1';
 const STAFF = ['高山','伊藤','服部','石橋','角井','北沢','宇留野'];
 const AREAS = ['1区','2区','3区','4区','5区','6区','7区','8区','9区'];
 const CHKS = [['panaJoin','パナカード（フェアで入会）']];   // ✓はパナカード入会だけ（MD・用紙記入・クレジット・現金はやめた）
-const GARA = ['特賞','1等',''];   // 特賞＝金・1等＝銀
+const GARA = ['特賞','1等','2等',''];   // 特賞＝金・1等＝銀
 const garaL = g => ({'特賞':'🥇 特賞（金）','1等':'🥈 1等（銀）'})[g] || g || 'なし';
 const CUST_CACHE_KEY = 'fair_customers_v1';   // 顧客コード入りで保存（受注日報の保存分はコードが無いので別に持つ）
 const PEND_KEY = 'fair_pending_v1';
@@ -904,8 +904,8 @@ function printList(){
   const gift = v => v.noGift ? 'なし' : v.notGiven ? '×' : '○';
   document.getElementById('printArea').innerHTML =
     '<h1>'+esc(i.name || 'フェア')+'　'+sumMd(listDate)+'　来店一覧（'+L.length+'組）</h1>' +
-    '<table><tr><th>№</th><th>時刻</th><th>区域</th><th>お名前</th><th>住所</th><th>電話</th><th>ﾊﾟﾅ</th><th>記念品</th><th>ﾊﾝﾊﾞｰｸﾞ</th><th>メモ</th></tr>' +
-    L.map(v => '<tr><td>'+esc(v.no||'')+'</td><td>'+esc(v.time||'')+'</td><td>'+esc(v.area||'')+'</td><td class="nm">'+esc(v.name||'')+'</td><td>'+esc(v.address||'')+'</td><td>'+esc(v.tel||'')+'</td><td>'+(isPana(v)?'○':'')+'</td><td>'+gift(v)+'</td><td>'+(v.ham?'○':'')+'</td><td>'+esc(v.memo||'')+'</td></tr>').join('') +
+    '<table><tr><th>№</th><th>時刻</th><th>区域</th><th>お名前</th><th>住所</th><th>電話</th><th>ﾊﾟﾅ</th><th>記念品</th><th>ｶﾞﾗﾎﾟﾝ</th><th>メモ</th></tr>' +
+    L.map(v => '<tr><td>'+esc(v.no||'')+'</td><td>'+esc(v.time||'')+'</td><td>'+esc(v.area||'')+'</td><td class="nm">'+esc(v.name||'')+'</td><td>'+esc(v.address||'')+'</td><td>'+esc(v.tel||'')+'</td><td>'+(isPana(v)?'○':'')+'</td><td>'+gift(v)+'</td><td>'+(v.garapon==='特賞'?'特等':esc(v.garapon||'')||(v.ham?'ﾊﾝ':''))+'</td><td>'+esc(v.memo||'')+'</td></tr>').join('') +
     '</table>';
   window.print();
 }
