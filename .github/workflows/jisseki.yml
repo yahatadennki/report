@@ -1,0 +1,32 @@
+name: 実績を更新
+# 経営ポータルの「実績」（jisseki.html）を、日報・見積台帳・カレンダー・見込から作り直す
+# 日本時間 6・9・12・15・18・21時ごろ。Actions の画面から手動でも動かせる。
+# 元データ（お客様名を含む）はこの実行の中だけで使い、コミットしない。
+on:
+  schedule:
+    - cron: '13 21,0,3,6,9,12 * * *'
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: jisseki
+jobs:
+  jisseki:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - name: 元データを取る
+        env:
+          JISSEKI_PIN: ${{ secrets.JISSEKI_PIN }}
+        run: |
+          if [ -z "$JISSEKI_PIN" ]; then echo "::error::Secrets に JISSEKI_PIN を登録してください"; exit 1; fi
+          mkdir -p "$RUNNER_TEMP/jis"
+          node tools/fetch-jisseki.mjs "$RUNNER_TEMP/jis"
+      - name: 実績を作る
+        run: node tools/build-jisseki.js "$RUNNER_TEMP/jis/"
+      - name: 公開
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add jisseki.html
+          git diff --cached --quiet || (git commit -m "実績を更新" && git pull --rebase && git push)

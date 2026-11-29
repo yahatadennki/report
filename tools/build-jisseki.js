@@ -1,10 +1,12 @@
 // 実績（1か月＝A4縦1枚）を jisseki.html に書き出す
 // 入力: gyomu.csv（業務日報）, ledger.csv（商品見積の入力シート）, cal.json（calsum）
 const fs = require('fs');
-// 使い方: node tools/build-jisseki.js <フォルダ>  （フォルダに gyomu.csv・ledger.csv・cal.json・tpl.html を置く）
+// 使い方: node tools/build-jisseki.js <フォルダ>  （フォルダに gyomu.csv・ledger.csv・cal.json を置く。ひな形は tools/jisseki-tpl.html）
+// 自動更新: .github/workflows/jisseki.yml が1日数回、データを取り直して作り直す
 const S = (process.argv[2] || __dirname) + '/';
-const OUT = 'C:/Users/KouichiTakayama/OneDrive/デスクトップ/himawari-report/jisseki.html';
-const UNTIL = '2026-11-14';
+const OUT = require('path').join(__dirname, '..', 'jisseki.html');
+// 何日までの数字か（日本時間の今日。JISSEKI_UNTIL=YYYY-MM-DD で指定もできる）
+const UNTIL = process.env.JISSEKI_UNTIL || new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10);
 
 function csv(t) {
   const rows = []; let r = [], f = '', q = false;
@@ -78,7 +80,7 @@ const MK = JSON.parse(fs.readFileSync(S + 'mk.json', 'utf8'));
 const MIKOMI_FROM = '2026-08';   // 見込シートを使い始めた月
 
 const months = [];
-for (let d = new Date(2026, 10, 1); d >= new Date(2026, 1, 1); d.setMonth(d.getMonth() - 1))
+for (let d = new Date(+UNTIL.slice(0, 4), +UNTIL.slice(5, 7) - 1, 1); d >= new Date(2026, 1, 1); d.setMonth(d.getMonth() - 1))
   months.push(d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0'));
 
 function month(ym) {
@@ -252,7 +254,7 @@ function airPage() {
 
 const data = months.map(month);
 const nav = '<nav class="mnav"><a href="#air">❄️ エアコン</a>' + data.map(m => `<a href="#m${m.ym}">${Number(m.ym.slice(5))}月</a>`).join('') + '</nav>';
-const tpl = fs.readFileSync(S + 'tpl.html', 'utf8');
+const tpl = fs.readFileSync(fs.existsSync(S + 'tpl.html') ? S + 'tpl.html' : __dirname + '/jisseki-tpl.html', 'utf8');
 const css = tpl.slice(tpl.indexOf('<style>'), tpl.indexOf('</style>')).replace(/\n  \.ct\{[^\n]*/, '') + `
   .page{min-height:auto}
   .page + .page{margin-top:22px}
