@@ -193,7 +193,6 @@
 
   <div class="box" id="sumBox" style="display:none">
     <p class="lbl">📊 期間の集計</p>
-    <select id="sumFair" style="display:none;margin-bottom:8px" onchange="sumPick=this.value;loadSum();renderListDays()"></select>
     <button class="hambtn" style="margin:0 0 10px" onclick="printSum()">🖨️ 集計を印刷（A4縦）</button>
     <div id="sumBody"><div class="msg">⏳ 集計しています…</div></div>
     <button class="sub" onclick="toggleSum(false)">閉じる</button>
@@ -286,7 +285,7 @@
 
   <div class="box">
     <p class="lbl"><span id="listTtl">本日の</span>来店一覧（タップで変更）</p>
-    <div class="days" id="listDays"></div>
+    <div id="listDays"></div>
     <button class="hambtn" onclick="printList()">🖨️ この日の来店一覧を印刷（A4縦）</button>
     <div id="list"><div class="msg">読み込み中…</div></div>
   </div>
@@ -422,17 +421,11 @@ function sumFairs(){
   const h = ((info && info.history) || []).filter(o => o.start && o.start !== cur.start).sort((a,b) => b.start.localeCompare(a.start));
   return [cur].concat(h);
 }
-function drawFairSel(){
-  const el = document.getElementById('sumFair'), fs = sumFairs();
-  el.style.display = fs.length > 1 ? 'block' : 'none';
-  el.innerHTML = fs.map((o, k) => '<option value="'+(k ? esc(o.start) : '')+'"'+((k ? o.start : '') === sumPick ? ' selected' : '')+'>'+(k ? '' : '今のフェア：')+esc(o.name||'フェア')+'（'+sumMd(o.start)+'〜）</option>').join('');
-}
 async function loadSum(){
   const body = document.getElementById('sumBody');
   body.innerHTML = '<div class="msg">⏳ 集計しています…</div>';
   try {
     if (!info) await loadInfo();
-    drawFairSel();
     const fi = sumFairs().find(o => sumPick && o.start === sumPick) || (info && info.info) || {};
     const dates = sumDates(fi);
     const get = a => Promise.all(dates.map(d => fetch(GAS+'?action='+a+'&date='+d).then(r=>r.json())));
@@ -1064,12 +1057,33 @@ function renderList(){
   renderList2();
 }
 // 一覧の上の日付ボタン（基本情報を読んだあとにも描き直す）
+const seasonOf = o => ((o.name||'').match(/春|夏|秋|冬/) || [o.name||'フェア'])[0];
+function pickFair(start){
+  const cur = ((info && info.info) || {}).start || '';
+  sumPick = start === cur ? '' : start;
+  renderListDays();
+  if (document.getElementById('sumBox').style.display !== 'none') loadSum();
+}
+function pickYear(y){
+  const f = sumFairs().filter(o => o.start && o.start.slice(0,4) === y).sort((a,b) => b.start.localeCompare(a.start))[0];
+  if (f) pickFair(f.start);
+}
 function renderListDays(){
-  const ds = sumDates(sumPick ? sumFairs().find(o => o.start === sumPick) : null).filter(d => d <= TODAY);
+  const fs = sumFairs().filter(o => o.start);
+  const selStart = sumPick || ((info && info.info) || {}).start || '';
+  const sel = fs.find(o => o.start === selStart) || null;
+  const y = sel ? sel.start.slice(0,4) : '';
+  const years = [...new Set(fs.map(o => o.start.slice(0,4)))].sort();
+  const inY = fs.filter(o => o.start.slice(0,4) === y).sort((a,b) => a.start.localeCompare(b.start));
+  const btn = (on, js, t) => '<button class="'+(on?'on':'')+'" onclick="'+js+'">'+t+'</button>';
+  const ds = sumDates(sel).filter(d => d <= TODAY);
   if (!ds.length) ds.push(TODAY);   // フェアが始まる前は今日だけ。終わったあとは今日を出さない
   if (!ds.includes(listDate)){ const d = ds[ds.length-1]; setTimeout(() => pickListDay(d), 0); listDate = d; }
-  document.getElementById('listDays').innerHTML = ds.length < 2 ? '' : ds.map(d =>
-    '<button class="'+(d===listDate?'on':'')+'" onclick="pickListDay(\''+d+'\')">'+(d===TODAY?'今日 ':'')+sumMd(d)+'</button>').join('');
+  document.getElementById('listDays').innerHTML =
+    (fs.length ? '<div class="days">' + years.map(yy => btn(yy === y, "pickYear('"+yy+"')", yy+'年')).join('') + '</div>' +
+      '<div class="days">' + inY.map(o => btn(o.start === selStart, "pickFair('"+o.start+"')", seasonOf(o)+'フェア')).join('') + '</div>' : '') +
+    '<div class="days">' + ds.map(d => btn(d === listDate, "pickListDay('"+d+"')", (d===TODAY?'今日 ':'')+sumMd(d))).join('') +
+      btn(false, 'toggleSum(true)', '📊 集計') + '</div>';
   const ttl = listDate === TODAY ? '本日の' : sumMd(listDate)+'の';
   document.getElementById('listTtl').textContent = ttl; document.getElementById('giftTtl').textContent = ttl;
 }
