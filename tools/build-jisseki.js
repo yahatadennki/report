@@ -253,7 +253,15 @@ function airPage() {
 }
 
 const data = months.map(month);
-const nav = '<nav class="mnav"><a href="#air">❄️ エアコン</a>' + data.map(m => `<a href="#m${m.ym}">${Number(m.ym.slice(5))}月</a>`).join('') + '</nav>';
+// 見る・印刷する月を選ぶ（はじめは直近3か月。選んだものは端末に覚える）
+const nav = '<nav class="mnav"><span class="ml">見る・印刷する月：</span><label><input type="checkbox" data-p="air">❄️ エアコン</label>' + data.map(m => `<label><input type="checkbox" data-p="m${m.ym}">${Number(m.ym.slice(5))}月</label>`).join('') +
+  '<button type="button" data-q="3">直近3か月</button><button type="button" data-q="all">すべて</button></nav>' +
+  `<script>addEventListener("DOMContentLoaded",()=>{const K="jisseki-sel",bs=[...document.querySelectorAll(".mnav input")],ms=bs.filter(b=>b.dataset.p!=="air");
+const show=()=>{bs.forEach(b=>{const e=document.getElementById(b.dataset.p);if(e)e.hidden=!b.checked});try{localStorage.setItem(K,JSON.stringify(bs.filter(b=>b.checked).map(b=>b.dataset.p)))}catch(e){}};
+const set=q=>{bs.forEach(b=>b.checked=q==="all"||ms.slice(0,3).includes(b));show()};
+let saved=null;try{saved=JSON.parse(localStorage.getItem(K))}catch(e){}
+if(Array.isArray(saved)&&saved.length){bs.forEach(b=>b.checked=saved.includes(b.dataset.p));show()}else set("3");
+bs.forEach(b=>b.onchange=show);document.querySelectorAll(".mnav [data-q]").forEach(b=>b.onclick=()=>set(b.dataset.q));})</script>`;
 const tpl = fs.readFileSync(fs.existsSync(S + 'tpl.html') ? S + 'tpl.html' : __dirname + '/jisseki-tpl.html', 'utf8');
 const css = tpl.slice(tpl.indexOf('<style>'), tpl.indexOf('</style>')).replace(/\n  \.ct\{[^\n]*/, '') + `
   .page{min-height:auto}
@@ -266,7 +274,9 @@ const css = tpl.slice(tpl.indexOf('<style>'), tpl.indexOf('</style>')).replace(/
   table.list td,table.list th{padding:2px 5px}
   .empty{font-size:12.5px;color:var(--soft);background:#faf8f4;border:1px dashed var(--line);padding:18px;text-align:center;margin:6px 0}
   .mnav{max-width:800px;margin:12px auto 0;display:flex;flex-wrap:wrap;gap:6px;padding:0 4px}
-  .mnav a{font-size:13px;font-weight:700;color:var(--accent);background:#fff;border:1px solid var(--line);border-radius:999px;padding:4px 12px;text-decoration:none}
+  .mnav label,.mnav button{font-size:13px;font-weight:700;color:var(--accent);background:#fff;border:1px solid var(--line);border-radius:999px;padding:4px 12px;cursor:pointer;display:inline-flex;align-items:center;gap:4px}
+  .mnav label:has(input:checked){background:var(--accent);color:#fff}.mnav input{margin:0}.mnav .ml{font-size:13px;font-weight:700;align-self:center}.mnav button{background:#f4f4f4;color:#333}
+  .page[hidden]{display:none!important}
   @media print{.mnav{display:none}.page{break-after:page;page-break-after:always}.page + .page{margin-top:0}.chart{max-height:110mm}}
 </style>`;
 const head = tpl.slice(0, tpl.indexOf('<style>')).replace(/<title>.*?<\/title>/, '<title>実績（月ごと）｜ヤハタ電機商会</title>');
