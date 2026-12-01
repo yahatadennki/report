@@ -1012,7 +1012,7 @@ const yen = n => '¥' + Math.round(Number(n)||0).toLocaleString();
 function openMitsumori(){
   if (!form || !String(form.name||'').trim()){ toast('お客様を選んでください'); return; }
   const tel = String(form.tel||'').split('/')[0].trim();
-  window.open(SHOHIN + '?fair=' + encodeURIComponent(form.name.trim()) + '&tel=' + encodeURIComponent(tel) + '&addr=' + encodeURIComponent(form.address||''), '_blank');
+  window.open(SHOHIN + '?fair=' + encodeURIComponent(form.name.trim()) + '&tel=' + encodeURIComponent(tel) + '&addr=' + encodeURIComponent(form.address||'') + '&fd=' + encodeURIComponent(form.date||listDate), '_blank');   // fd＝来店日（この日のフェアの見積に入れる）
 }
 async function loadUriage(force){
   if (!force && Date.now() - uriageAt < 60000) return uriage;
