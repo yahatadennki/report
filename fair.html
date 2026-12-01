@@ -286,7 +286,7 @@
   <div class="box">
     <p class="lbl"><span id="listTtl">本日の</span>来店一覧（タップで変更）</p>
     <div id="listDays"></div>
-    <input id="q" type="search" placeholder="🔍 名前・内容・型番でさがす（このフェア全部の日）" oninput="clearTimeout(qT);qT=setTimeout(doSearch,300)" style="width:100%;padding:10px;font-size:16px;border:2px solid #fed7aa;border-radius:10px;margin:6px 0;box-sizing:border-box">
+    <input id="q" type="search" placeholder="🔍 名前・内容・型番でさがす（今までの全部のフェア）" oninput="clearTimeout(qT);qT=setTimeout(doSearch,300)" style="width:100%;padding:10px;font-size:16px;border:2px solid #fed7aa;border-radius:10px;margin:6px 0;box-sizing:border-box">
     <div id="qRes"></div>
     <button class="hambtn" onclick="printList()">🖨️ この日の来店一覧を印刷（A4縦）</button>
     <div id="list"><div class="msg">読み込み中…</div></div>
@@ -1111,20 +1111,28 @@ function renderList2(){
 /* ---------- 検索（名前・内容・型番） ---------- */
 let qT = 0, qData = null;
 const qn = s => norm(String(s||'').normalize('NFKC'));
+// 今までの全部のフェア（今のフェア＋フェア履歴）を読む
 async function qLoad(){
-  const fi = sumFairs().find(o => sumPick && o.start === sumPick) || (info && info.info) || {};
-  const key = (fi.start||'')+'_'+(fi.end||'');
+  const fs = sumFairs().filter(o => o.start && o.start <= TODAY);
+  const key = fs.map(o => o.start+'_'+(o.end||'')).join(',');
   if (qData && qData.key === key && Date.now() - qData.at < 60000) return qData;
-  const dates = sumDates(fi);
-  const get = a => Promise.all(dates.map(d => fetch(GAS+'?action='+a+'&date='+d).then(r=>r.json()).catch(()=>[])));
-  const ur = fi.start ? fetch(SHOHIN+'?action=fairUriage&pin=7860&start='+fi.start+'&end='+(fi.end||fi.start)).then(r=>r.json()).catch(()=>null) : Promise.resolve(uriage);
-  const [vs, gs, u] = await Promise.all([get('fairList'), get('fairGiftList'), ur]);
-  const all = [];
-  dates.forEach((d, k) => {
-    (Array.isArray(vs[k]) ? vs[k] : []).forEach(v => all.push(Object.assign({}, v, {kind:'raiten', date:d})));
-    (Array.isArray(gs[k]) ? gs[k] : []).forEach(v => all.push(Object.assign({}, v, {kind:'gift', date:d})));
-  });
-  return qData = { key, at: Date.now(), all, est: (u && u.list) || [] };
+  const get = (a, d) => fetch(GAS+'?action='+a+'&date='+d).then(r=>r.json()).catch(()=>[]);
+  const all = [], est = [];
+  await Promise.all(fs.map(async fi => {
+    const lb = fi.start.slice(0,4)+'年'+seasonOf(fi)+'フェア';
+    const dates = sumDates(fi).filter(d => d <= TODAY);
+    const [vs, gs, u] = await Promise.all([
+      Promise.all(dates.map(d => get('fairList', d))), Promise.all(dates.map(d => get('fairGiftList', d))),
+      fetch(SHOHIN+'?action=fairUriage&pin=7860&start='+fi.start+'&end='+(fi.end||fi.start)).then(r=>r.json()).catch(()=>null)]);
+    dates.forEach((d, k) => {
+      (Array.isArray(vs[k]) ? vs[k] : []).forEach(v => all.push(Object.assign({}, v, {kind:'raiten', date:d, fair:lb})));
+      (Array.isArray(gs[k]) ? gs[k] : []).forEach(v => all.push(Object.assign({}, v, {kind:'gift', date:d, fair:lb})));
+    });
+    ((u && u.list) || []).forEach(x => est.push(Object.assign({}, x, {fair:lb})));
+  }));
+  all.sort((p,q) => (q.date+(q.time||'')).localeCompare(p.date+(p.time||'')));
+  est.sort((p,q) => String(q.made||q.date).localeCompare(String(p.made||p.date)));
+  return qData = { key, at: Date.now(), all, est };
 }
 async function doSearch(){
   const el = document.getElementById('qRes'), q = qn(document.getElementById('q').value);
@@ -1136,17 +1144,20 @@ async function doSearch(){
   const V = D.all.filter(v => hit(v.name, v.memo, v.planWhat, v.plan, v.kaimono, v.address, v.tel, v.garapon, v.ham?'ハンバーグ':''));
   const E = D.est.filter(x => hit(x.cust, x.eNo, ...(x.goods||[]).flatMap(g => [g.n, g.c, g.k]), ...(x.others||[])));
   const vRow = v => '<div class="item'+(isPana(v)?' pa':'')+'" onclick="openHit(\''+v.kind+'\',\''+v.date+'\',\''+esc(v.id)+'\')"><div class="no"'+(v.kind==='gift'?' style="color:#0369a1"':'')+'>'+esc(v.no||'')+'</div><div class="b">' +
-    '<div class="n">'+esc(v.name)+' 様 <span class="s">'+sumMd(v.date)+(v.kind==='gift'?' 🚚配達':'')+'</span></div>' +
+    '<div class="n">'+esc(v.name)+' 様</div><div class="s"><b>'+esc(v.fair)+'　'+sumMd(v.date)+'</b>'+(v.time?' '+esc(v.time):'')+(v.kind==='gift'?' 🚚配達':' 来店')+'</div>' +
+    ((v.garapon||v.ham)?'<div>'+(v.garapon?'<span class="mk g">ｶﾞﾗﾎﾟﾝ '+esc(garaL(v.garapon))+'</span>':'')+(v.ham?'<span class="mk">🍖 ハンバーグ</span>':'')+'</div>':'') +
     (planText(v)?'<div class="s">📅 '+esc(planText(v))+'</div>':'') + (v.kaimono?'<div class="s">🛒 '+esc(v.kaimono)+'</div>':'') +
     (v.memo?'<div class="s">'+esc(v.memo)+'</div>':'') + '</div></div>';
   const eRow = x => '<div class="item"><div class="no" style="font-size:12px">'+(x.seiyaku?'🎉成約':'📝見積')+'</div><div class="b">' +
-    '<div class="n">'+esc(x.cust)+' 様 <span class="s">'+sumMd(x.made||x.date)+' '+(x.plan&&!x.seiyaku?'（プラン）':yen(x.total))+'</span></div>' +
+    '<div class="n">'+esc(x.cust)+' 様 <span class="s">'+esc(x.fair)+' '+sumMd(x.made||x.date)+' '+(x.plan&&!x.seiyaku?'（プラン）':yen(x.total))+'</span></div>' +
     (x.goods||[]).map(g => '<div class="s">'+esc(g.k)+'　'+esc(g.n)+(g.c?'（'+esc(g.c)+'）':'')+(g.q>1?' ×'+g.q:'')+'</div>').join('') + '</div></div>';
   el.innerHTML = (!V.length && !E.length) ? '<div class="msg">見つかりません</div>' :
     (V.length ? '<p class="lbl">来店・配達 '+V.length+'件（タップで開く）</p>'+V.map(vRow).join('') : '') +
     (E.length ? '<p class="lbl">見積 '+E.length+'件</p>'+E.map(eRow).join('') : '');
 }
 async function openHit(kind, date, id){
+  const f = sumFairs().find(o => o.start && o.start <= date && date <= (o.end||o.start));   // そのフェアに切りかえる
+  if (f){ const cur = ((info && info.info) || {}).start || ''; sumPick = f.start === cur ? '' : f.start; }
   if (listDate !== date){ listDate = date; await loadList(); }
   const L = kind === 'gift' ? gifts : visits, i = L.findIndex(v => v.id === id);
   if (i >= 0) editItem(kind, i);
