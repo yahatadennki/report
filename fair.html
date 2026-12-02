@@ -1121,14 +1121,20 @@ async function qLoad(){
   await Promise.all(fs.map(async fi => {
     const lb = fi.start.slice(0,4)+'年'+seasonOf(fi)+'フェア';
     const dates = sumDates(fi).filter(d => d <= TODAY);
+    // 見積はフェアの後に作ったものも読む（次のフェアの前の日まで）→ 来店した人の見積だけ残す
+    const nx = fs.map(o => o.start).filter(d => d > fi.start).sort()[0];
+    const upto = nx ? ymd(new Date(new Date(nx+'T00:00:00').getTime() - 864e5)) : TODAY;
     const [vs, gs, u] = await Promise.all([
       Promise.all(dates.map(d => get('fairList', d))), Promise.all(dates.map(d => get('fairGiftList', d))),
-      fetch(SHOHIN+'?action=fairUriage&pin=7860&start='+fi.start+'&end='+(fi.end||fi.start)).then(r=>r.json()).catch(()=>null)]);
+      fetch(SHOHIN+'?action=fairUriage&pin=7860&start='+fi.start+'&end='+upto).then(r=>r.json()).catch(()=>null)]);
+    const fe = fi.end || fi.start, who = new Set();
     dates.forEach((d, k) => {
       (Array.isArray(vs[k]) ? vs[k] : []).forEach(v => all.push(Object.assign({}, v, {kind:'raiten', date:d, fair:lb})));
       (Array.isArray(gs[k]) ? gs[k] : []).forEach(v => all.push(Object.assign({}, v, {kind:'gift', date:d, fair:lb})));
     });
-    ((u && u.list) || []).forEach(x => est.push(Object.assign({}, x, {fair:lb})));
+    all.forEach(v => { if (v.fair === lb) who.add(qn(v.name)); });
+    ((u && u.list) || []).forEach(x => { const af = String(x.made||x.date) > fe;
+      if (!af || who.has(qn(x.cust))) est.push(Object.assign({}, x, {fair:lb, after:af})); });
   }));
   all.sort((p,q) => (q.date+(q.time||'')).localeCompare(p.date+(p.time||'')));
   est.sort((p,q) => String(q.made||q.date).localeCompare(String(p.made||p.date)));
@@ -1149,7 +1155,7 @@ async function doSearch(){
     (planText(v)?'<div class="s">📅 '+esc(planText(v))+'</div>':'') + (v.kaimono?'<div class="s">🛒 '+esc(v.kaimono)+'</div>':'') +
     (v.memo?'<div class="s">'+esc(v.memo)+'</div>':'') + '</div></div>';
   const eRow = x => '<div class="item"><div class="no" style="font-size:12px">'+(x.seiyaku?'🎉成約':'📝見積')+'</div><div class="b">' +
-    '<div class="n">'+esc(x.cust)+' 様 <span class="s">'+esc(x.fair)+' '+sumMd(x.made||x.date)+' '+(x.plan&&!x.seiyaku?'（プラン）':yen(x.total))+'</span></div>' +
+    '<div class="n">'+esc(x.cust)+' 様 <span class="s">'+esc(x.fair)+(x.after?'のあと':'')+' '+sumMd(x.made||x.date)+' '+(x.plan&&!x.seiyaku?'（プラン）':yen(x.total))+'</span></div>' +
     (x.goods||[]).map(g => '<div class="s">'+esc(g.k)+'　'+esc(g.n)+(g.c?'（'+esc(g.c)+'）':'')+(g.q>1?' ×'+g.q:'')+'</div>').join('') + '</div></div>';
   el.innerHTML = (!V.length && !E.length) ? '<div class="msg">見つかりません</div>' :
     (V.length ? '<p class="lbl">来店・配達 '+V.length+'件（タップで開く）</p>'+V.map(vRow).join('') : '') +
