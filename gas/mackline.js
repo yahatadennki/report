@@ -86,10 +86,10 @@ function pipSize_(s) { return /JPY/i.test(s) ? 0.01 : 0.0001; }
 function fmt_(v, s) { return v == null ? '---' : v.toFixed(/JPY/i.test(s) ? 3 : 5); }
 
 // ===== データ取得 =====
-function fetchCandles_(symbol, interval) {
+function fetchCandles_(symbol, interval, size) {
   var key = PropertiesService.getScriptProperties().getProperty('TWELVE_KEY');
   var url = 'https://api.twelvedata.com/time_series?symbol=' + encodeURIComponent(symbol) +
-            '&interval=' + interval + '&outputsize=400&apikey=' + key;
+            '&interval=' + interval + '&outputsize=' + (size || 400) + '&apikey=' + key;
   var j = JSON.parse(UrlFetchApp.fetch(url, { muteHttpExceptions: true }).getContentText());
   // 無料枠は8回/分。実際に取りに行った時だけ待つ（キャッシュに当たった分は待たない）
   Utilities.sleep(8000);
@@ -144,7 +144,9 @@ function fetchTFCached_(symbol, interval) {
   var key = 'TF_' + interval + '_' + symbol.replace('/', '') + '_' + bucket;
   var hit = cache.get(key);
   if (hit) { try { return JSON.parse(hit); } catch (e) {} }
-  var d = fetchCandles_(symbol, interval);
+  // 1時間足は多めに取り、MT4と同じ区切りの4時間足もここで作っておく（円メーターのP-MACD用。追加の取得なし）
+  var d = fetchCandles_(symbol, interval, interval === '1h' ? 1200 : 400);
+  if (interval === '1h') { try { cache.put('H4MT_' + symbol.replace('/', '') + '_' + bucket, JSON.stringify(fundaH4Mt4_(d)), 21600); } catch (e) {} }
   var keep = 200;   // MACDや20/75MAの判定に十分な本数だけ残す（Cacheは100KB上限）
   var slim = {
     closes: d.closes.slice(-keep), highs: d.highs.slice(-keep), lows: d.lows.slice(-keep), time: d.time.slice(-keep)

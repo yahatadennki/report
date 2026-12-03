@@ -31,12 +31,34 @@ function fundaMacdMt4_(c) {
   return { line: line, sig: new Array(st).fill(null).concat(sma_(line.slice(st), 9)) };
 }
 
+// 1時間足からMT4と同じ4時間足の終値を作る（MT4のサーバー時間＝NY+7時間。0・4・8・12・16・20時で区切る＝日本の冬時間で3・7・11・15・19・23時）
+//   土日（サーバー時間の土・日）は外す。最後の4時間足は作りかけ（MT4の画面と同じ）
+function fundaH4Mt4_(d) {
+  var off = fundaMs_(d.time[d.time.length - 1]) - Math.floor(Date.now() / 3600000) * 3600000;
+  var closes = [], ids = [], last = null;
+  for (var i = 0; i < d.closes.length; i++) {
+    var s = new Date(fundaMs_(d.time[i]) - off + 7 * 3600000);
+    if (Number(Utilities.formatDate(s, 'America/New_York', 'u')) >= 6) continue;
+    var id = Utilities.formatDate(s, 'America/New_York', 'yyyyMMdd') + '_' + Math.floor(Number(Utilities.formatDate(s, 'America/New_York', 'H')) / 4);
+    if (id !== last) { closes.push(d.closes[i]); ids.push(id); last = id; } else closes[closes.length - 1] = d.closes[i];
+  }
+  return { closes: closes, last: ids[ids.length - 1] };
+}
+
+function fundaH4Cached_(symbol) {
+  var key = 'H4MT_' + symbol.replace('/', '') + '_' + Utilities.formatDate(new Date(), 'Asia/Tokyo', 'yyyyMMddHH');
+  var hit = CacheService.getScriptCache().get(key);
+  if (hit) { try { return JSON.parse(hit); } catch (e) {} }
+  var h = fundaH4Mt4_(fetchCandles_(symbol, '1h', 1200));
+  try { CacheService.getScriptCache().put(key, JSON.stringify(h), 21600); } catch (e) {}
+  return h;
+}
+
 function fundaPerfectOne_(symbol) {
   var raw1 = fetchTFCached_(symbol, '1h');
   var dy = fetchDailyCached_(symbol);
-  var raw4 = fetchTFCached_(symbol, '4h');
   var off = fundaMs_(raw1.time[raw1.time.length - 1]) - Math.floor(Date.now() / 3600000) * 3600000;
-  var h1 = fundaWeekdayBars_(raw1, off), h4 = fundaWeekdayBars_(raw4, off);
+  var h1 = fundaWeekdayBars_(raw1, off), h4 = fundaH4Cached_(symbol);
   var pip = pipSize_(symbol), n1 = h1.closes.length;
   var last = n1 - 1, done = last - 1;
   // 今が土日（最後の足まで外れている）なら、残った足はすべて確定済み
@@ -52,7 +74,10 @@ function fundaPerfectOne_(symbol) {
   var sg = function(i) { return (m.line[i] == null || m.sig[i] == null) ? 0 : (m.line[i] > m.sig[i] ? 1 : m.line[i] < m.sig[i] ? -1 : 0); };
   var d1 = sg(done), cx = -1;
   for (var i = done; i > 0 && d1; i--) { var pv = sg(i - 1); if (pv !== d1) { if (pv) cx = i; break; } }
-  var out = { d: d, h4: d4, h1: d1, bars: cx >= 0 ? done - cx + 1 : null, price: raw1.closes[raw1.closes.length - 1], state: 'wait' };
+  var out = { d: d, h4: d4, h4at: h4.last, h4n: h4.closes.length, h1: d1, bars: cx >= 0 ? done - cx + 1 : null, price: raw1.closes[raw1.closes.length - 1], state: 'wait' };
+  // 待ちの程度：MACDとシグナルの差（pips。0で重なる）。今の足と1本前
+  var gp = function(mm, i) { return (i < 0 || mm.line[i] == null || mm.sig[i] == null) ? null : Math.round((mm.line[i] - mm.sig[i]) / pip * 10) / 10; };
+  out.g4 = gp(m4, l4); out.g4p = gp(m4, l4 - 1); out.g1 = gp(m, last); out.g1p = gp(m, last - 1);
   if (!d || !d1 || cx < 0) return out;
   if (d1 !== d || d4 !== d) return out;
   if (done - cx + 1 > ORDER_HOURS) { out.state = 'old'; return out; }   // クロスから6時間を過ぎた＝注文の期限切れ

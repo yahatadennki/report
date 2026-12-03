@@ -144,8 +144,24 @@ function fundaUst_() {
   var y = Number(Utilities.formatDate(new Date(), 'America/New_York', 'yyyy'));
   var us = {}, n = 0;
   try { n = fundaUstYear_(y, us); } catch (e) { n = 0; }
-  if (n < 20) fundaUstYear_(y - 1, us);   // 年明けは前の年も読む
+  if (n < 20) { try { n += fundaUstYear_(y - 1, us); } catch (e) {} }   // 年明けは前の年も読む
+  if (n < 20) fundaUstFred_(us);   // 財務省のファイルが取れない時（2026/12にURLが変わり404）はFRED（同じ財務省の金利）
   return us;
+}
+// ── FRED（セントルイス連銀）の米国債金利 DGS2/DGS10/DGS5（財務省の発表と同じ値。1〜2日遅れ）──
+function fundaUstFred_(into) {
+  var from = Utilities.formatDate(new Date(Date.now() - 90 * 86400000), 'UTC', 'yyyy-MM-dd');
+  var t = fundaGet_('https://fred.stlouisfed.org/graph/fredgraph.csv?id=DGS2,DGS10,DGS5&cosd=' + from).getContentText().split(/\r?\n/);
+  var cnt = 0;
+  t.slice(1).forEach(function(ln) {
+    var c = ln.split(',');
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(c[0] || '')) return;
+    var y2 = Number(c[1]), y10 = Number(c[2]), y5 = Number(c[3]);
+    if (!c[1] || !c[2] || !isFinite(y2) || !isFinite(y10)) return;
+    into[c[0]] = [y2, y10, c[3] && isFinite(y5) ? y5 : y2]; cnt++;
+  });
+  if (cnt < 20) throw new Error('米金利(FRED)が取れません');
+  return cnt;
 }
 
 function fundaVix_() {
