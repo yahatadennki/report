@@ -123,7 +123,9 @@ function addDailyGraphSheet_(temp, ymd, nippoVals) {
     .setValue(mm + '月 日ごとの見積・成約・工事（' + mm + '/1〜' + Number(ymd.slice(8)) + '）　棒＝日ごと（左の目盛り）　線＝累計（右の目盛り）')
     .setFontSize(12).setFontWeight('bold').setBackground('#1a3a5c').setFontColor('#ffffff');
 
-  function combo(col, title, names, colors, row) {
+  function combo(col, title, names, colors, row, cumMax, cumNow) {
+    // 累計（右）の目盛りは固定。超えたら2,000千円きざみで広げる
+    var top = cumMax; while (cumNow > top) top += 2000;
     var ch = g.newChart().asComboChart()
       .addRange(data.getRange(1, col, 32, 5))
       .setNumHeaders(1)
@@ -134,7 +136,7 @@ function addDailyGraphSheet_(temp, ymd, nippoVals) {
         2: { type: 'line', color: colors[0], targetAxisIndex: 1, pointSize: 4, lineWidth: 2 },
         3: { type: 'line', color: colors[1], targetAxisIndex: 1, pointSize: 4, lineWidth: 2 }
       })
-      .setOption('vAxes', { 0: { title: '日ごと（千円）', viewWindow: { min: 0 } }, 1: { title: '累計（千円）', viewWindow: { min: 0 } } })
+      .setOption('vAxes', { 0: { title: '日ごと（千円）', viewWindow: { min: 0 } }, 1: { title: '累計（千円）', viewWindow: { min: 0, max: top }, ticks: [0, top / 4, top / 2, top * 3 / 4, top] } })
       .setOption('legend', { position: 'top' })
       .setOption('hAxis', { showTextEvery: 1, textStyle: { fontSize: 9 } })
       .setOption('width', 980).setOption('height', 300)
@@ -143,8 +145,8 @@ function addDailyGraphSheet_(temp, ymd, nippoVals) {
     g.insertChart(ch);
   }
   var t = days.reduce(function(a, x) { a.tak += x.tak; a.ito += x.ito; a.sei += x.sei; a.koji += x.koji; return a; }, { tak: 0, ito: 0, sei: 0, koji: 0 });
-  combo(1, '見積（作った日）　高山 ' + fmt(t.tak) + '　伊藤 ' + fmt(t.ito), ['高山', '伊藤'], ['#1f5fbf', '#8e1f3a'], 2);
-  combo(7, '成約・工事　成約 ' + fmt(t.sei) + '　工事 ' + fmt(t.koji), ['成約', '工事'], ['#d62828', '#2a9d4b'], 17);
+  combo(1, '見積（作った日）　高山 ' + fmt(t.tak) + '　伊藤 ' + fmt(t.ito), ['高山', '伊藤'], ['#1f5fbf', '#8e1f3a'], 2, 12000, Math.max(t.tak, t.ito));
+  combo(7, '成約・工事　成約 ' + fmt(t.sei) + '　工事 ' + fmt(t.koji), ['成約', '工事'], ['#d62828', '#2a9d4b'], 17, 8000, Math.max(t.sei, t.koji));
   // チャートの下まで印刷範囲に入るよう、行を確保
   g.getRange(32, 1).setValue(' ');
   data.hideSheet();
