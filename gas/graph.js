@@ -153,7 +153,10 @@ function addDailyGraphSheet_(temp, ymd, nippoVals) {
 }
 
 // 試し：グラフページだけのPDFを作ってURLを返す（?action=graphtest&date=YYYY-MM-DD）
-function graphTestPdf_(ymd) {
+function graphTestPdf_(ymd) { return graphOnlyPdf_(ymd, 'グラフ試し_').getId(); }
+
+// グラフだけのPDF（その日の日報が0件で、まとめPDFが作られない日用）
+function graphOnlyPdf_(ymd, prefix) {
   var ss = SpreadsheetApp.getActiveSpreadsheet();
   var sheet = ss.getSheetByName('日報') || ss.getSheets()[0];
   var vals = sheet.getRange(2, 1, sheet.getLastRow() - 1, 21).getValues();
@@ -167,7 +170,17 @@ function graphTestPdf_(ymd) {
   var res = UrlFetchApp.fetch(url, { headers: { 'Authorization': 'Bearer ' + ScriptApp.getOAuthToken() }, muteHttpExceptions: true });
   DriveApp.getFileById(temp.getId()).setTrashed(true);
   var folder = getWritableFolder_('NIPPO_SUMMARY_FOLDER_ID', null, '日報まとめ(PDF)');
-  var file = folder.createFile(res.getBlob().setName('グラフ試し_' + ymd + '.pdf'));
+  if (res.getResponseCode() !== 200) throw new Error('グラフPDF失敗: ' + res.getResponseCode());
+  var file = folder.createFile(res.getBlob().setName((prefix || 'グラフ_') + ymd + '.pdf'));
   file.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
-  return file.getId();
+  return file;
+}
+
+// まとめ本文に付けるグラフPDFのリンク（日報0件の日用）。失敗したら空文字
+function graphLink_(ymd) {
+  try { return '\n\n📈 グラフ（見積・成約・工事）※横向きで\n' + graphOnlyPdf_(ymd, 'グラフ_').getUrl(); }
+  catch (gErr) {
+    try { SpreadsheetApp.getActiveSpreadsheet().getSheets()[0].appendRow(['グラフ作成エラー', new Date(), ymd, String(gErr)]); } catch (e) {}
+    return '';
+  }
 }

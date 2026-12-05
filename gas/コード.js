@@ -1197,7 +1197,7 @@ function sendDailyNippoSummaryCore_(ymd) {
     var d0 = new Date(target + 'T00:00:00+09:00');
     var wd0 = ['日', '月', '火', '水', '木', '金', '土'][d0.getDay()];
     body = '📋【業務日報まとめ】' + (d0.getMonth() + 1) + '月' + d0.getDate() + '日(' + wd0 + ')\n' +
-      '日報の提出はありません。' + calTxt;
+      '日報の提出はありません。' + graphLink_(target) + calTxt;
   } else {
     return; // 日報も予定もなし＝送らない（週末等の無駄打ち防止）
   }
