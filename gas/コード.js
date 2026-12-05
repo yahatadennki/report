@@ -247,6 +247,10 @@ function getProductMaster_() {
     });
     return ContentService.createTextOutput(JSON.stringify(ts, null, 2));
   }
+  // グラフページだけの試しPDF（送信なし）
+  if (e && e.parameter && e.parameter.action === 'graphtest' && e.parameter.pin === '7860') {
+    return ContentService.createTextOutput(graphTestPdf_(e.parameter.date));
+  }
   // 一時：日報まとめを今すぐテスト送信（実行後に削除する）。date指定でその日を送信
   if (e && e.parameter && e.parameter.action === 'testdaily') {
     return ContentService.createTextOutput(sendDailyNippoSummary(e.parameter.date) || '（該当日の日報なし＝送信なし）');
@@ -1134,6 +1138,11 @@ function buildDailyNippoPdf_(ymd) {
   });
   sh2.getRange(1, 1, r2 - 1, 6).setFontSize(9).setWrap(true).setVerticalAlignment('top')
     .setBorder(true, true, true, true, true, true);
+  // 1枚目にグラフ（見積・成約・工事の日ごと＋累計）。失敗しても集計・明細は送る
+  var hasGraph = false;
+  try { addDailyGraphSheet_(temp, ymd, vals); hasGraph = true; } catch (gErr) {
+    try { ss.getSheets()[0].appendRow(['グラフ作成エラー', new Date(), ymd, String(gErr)]); } catch (e) {}
+  }
   SpreadsheetApp.flush();
 
   // 両シートとも横向きで1つのPDFに（1枚目=集計、2枚目=明細）
@@ -1148,7 +1157,7 @@ function buildDailyNippoPdf_(ymd) {
   var folder = getWritableFolder_('NIPPO_SUMMARY_FOLDER_ID', null, '日報まとめ(PDF)');
   var file = folder.createFile(res.getBlob().setName('日報まとめ_' + ymd + '.pdf'));
   file.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
-  return { file: file, count: reports.length, label: mdLabel };
+  return { file: file, count: reports.length, label: mdLabel, hasGraph: hasGraph };
 }
 
 function sendDailyNippoSummary(ymd) {
@@ -1182,7 +1191,7 @@ function sendDailyNippoSummaryCore_(ymd) {
   var body;
   if (r) {
     body = '📋【業務日報まとめ】' + r.label + '（' + r.count + '件）\n' +
-      '※スマホは横向きで（1枚目=集計 / 2枚目=明細）\n\n' + r.file.getUrl() + calTxt;
+      (r.hasGraph ? '※スマホは横向きで（1枚目=グラフ / 2枚目=集計 / 3枚目=明細）\n\n' : '※スマホは横向きで（1枚目=集計 / 2枚目=明細）\n\n') + r.file.getUrl() + calTxt;
   } else if (calTxt) {
     // 日報0件だがカレンダーに訪問予定あり＝丸ごと未提出の可能性
     var d0 = new Date(target + 'T00:00:00+09:00');

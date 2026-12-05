@@ -1,0 +1,171 @@
+// ===== 日報まとめPDFの「グラフ」ページ（2026-12-05〜） =====
+// 上：見積（作った日）高山＝青・伊藤＝エンジの棒（日ごと）＋それぞれの累計の線
+// 下：成約＝赤・工事＝緑の棒（日ごと）＋それぞれの累計の線
+// 数え方は経営ポータルの実績（tools/build-jisseki.js）と同じ。
+//   見積＝商品見積の台帳（読むだけ）・作った人＝J列・作った日＝初回作成日
+//   成約＝成約日→工事済→工事日（即売は見積の日）
+//   工事＝日報の一人あたり（写真なしの工事は半額・高山は全額）。高山の日報が月10件未満なら、
+//         カレンダーで行った見積（添付の見積書かお客様名で照合）の金額を行った人数で割る
+var GRAPH_LEDGER_CSV = 'https://docs.google.com/spreadsheets/d/1Pqb_DY3utvxKhTCIb4PJ0yNGra3hi1aSyFOHrydmuY0/gviz/tq?tqx=out:csv&sheet=%E5%85%A5%E5%8A%9B';
+var GRAPH_JUCHU_URL = 'https://script.google.com/macros/s/AKfycbybHVTvastbYdcePLc-WxDZtChBKtpcEPF7IYqMX4UPVs1TbfKnIhvnhlIJGtIfK8Y/exec';
+var GRAPH_SKIP = ['在庫確認', '当日急ぎ', '片付け', '日報', '伝票', '準備', '予定あり', '予定有り', 'TEL】', '☎', '電話連絡', '連絡】', '見積り', '見積書', '発注', '入荷', '納期', '休', '会議', '打合せ', 'ミーティング', '朝礼', 'フェア準備', '口座', '買物'];
+
+function graphYmd_(v) {
+  if (v instanceof Date) return Utilities.formatDate(v, 'Asia/Tokyo', 'yyyy-MM-dd');
+  var m = String(v || '').match(/(\d{4})[\/-](\d{1,2})[\/-](\d{1,2})/);
+  return m ? m[1] + '-' + ('0' + m[2]).slice(-2) + '-' + ('0' + m[3]).slice(-2) : '';
+}
+function graphYen_(v) { return Number(String(v || '').replace(/[^\d.-]/g, '')) || 0; }
+function graphSen_(v) { var n = graphYen_(v); return n > 10000 ? n / 1000 : n; }
+function graphWho_(t) { t = String(t || ''); return /伊藤/.test(t) ? '伊藤' : /服部/.test(t) ? '服部' : /高山/.test(t) ? '高山' : ''; }
+function graphNameKey_(s) {
+  return String(s || '').replace(/[☎✨★☆●○◆■▲✓]/g, '').replace(/^[^】]{0,4}】/, '').replace(/[①-⑨]/g, '')
+    .replace(/[（(].*?[）)]/g, '').replace(/様.*$/, '').replace(/^(サ|工|配|修|現|見|高|仮)】/, '').replace(/[\s　]/g, '');
+}
+
+// ymd の月の1日〜ymd までの日ごとの数字（千円）
+function dailyGraphData_(ymd, nippoVals) {
+  var ym = ymd.slice(0, 7), last = Number(ymd.slice(8, 10));
+  var days = [];
+  for (var i = 1; i <= last; i++) days.push({ d: ym + '-' + ('0' + i).slice(-2), tak: 0, ito: 0, sei: 0, koji: 0 });
+  var byD = {}; days.forEach(function(x) { byD[x.d] = x; });
+
+  // 見積台帳
+  var csv = UrlFetchApp.fetch(GRAPH_LEDGER_CSV, { muteHttpExceptions: true }).getContentText();
+  var rows = Utilities.parseCsv(csv).slice(1);
+  var E = [], est = {};
+  rows.forEach(function(r) {
+    var no = String(r[0] || '').trim();
+    if (!no || r[8] === 'invoice') return;
+    var date = graphYmd_(r[1]), sokubai = r[8] === 'sokubai';
+    var x = { no: no, cust: graphNameKey_(r[2]), total: graphYen_(r[4]), tan: graphWho_(r[9]),
+      made: graphYmd_(r[22]) || date, koji: graphYmd_(r[11]), sumi: graphYmd_(r[21]),
+      seiyaku: graphYmd_(r[23]) || graphYmd_(r[21]) || graphYmd_(r[11]) || (sokubai ? date : ''), sokubai: sokubai };
+    est[no] = x; E.push(x);
+  });
+  E.forEach(function(x) {
+    var m = byD[x.made];
+    if (m && !x.sokubai) { if (x.tan === '高山') m.tak += x.total / 1000; else if (x.tan === '伊藤') m.ito += x.total / 1000; }
+    var s = byD[x.seiyaku];
+    if (s) s.sei += x.total / 1000;
+  });
+
+  // 日報（工事）
+  var nip = nippoVals.filter(function(r) { return nippoYmd_(r[0]).slice(0, 7) === ym; });
+  var takNippo = nip.filter(function(r) { return String(r[1]).trim() === '高山'; }).length >= 10;
+  nip.forEach(function(r) {
+    var x = byD[nippoYmd_(r[0])]; if (!x) return;
+    var st = String(r[1]).trim();
+    if (!/高山|伊藤|服部/.test(st)) return;
+    if (st === '高山' && !takNippo) return;
+    if (/集金|見積/.test(String(r[4]))) return;
+    var half = st !== '高山' && /工事/.test(String(r[4])) && !String(r[20] || '').trim();
+    x.koji += graphSen_(r[12]) * (half ? 0.5 : 1);
+  });
+
+  // 高山の日報が少ない月：カレンダーで行った分
+  if (!takNippo) {
+    var cal = [];
+    try {
+      cal = JSON.parse(UrlFetchApp.fetch(GRAPH_JUCHU_URL + '?action=calsum&pin=7860&from=' + ym + '-01&to=' + ymd,
+        { muteHttpExceptions: true }).getContentText());
+    } catch (e) { cal = []; }
+    var went = {};
+    var addWent = function(no, d, st) { var k = no + '|' + d; (went[k] = went[k] || {})[st] = 1; };
+    var byDay = {};
+    E.forEach(function(x) { [x.koji, x.sumi].forEach(function(d) { if (d) (byDay[d] = byDay[d] || []).push(x); }); });
+    cal.forEach(function(e) {
+      (e.files || []).forEach(function(f) { var m = String(f.title).match(/^(\d{6}-\d{6})/); if (m) addWent(m[1], e.date, e.staff); });
+      if (GRAPH_SKIP.some(function(w) { return String(e.title).indexOf(w) >= 0; })) return;
+      var k = graphNameKey_(e.title); if (k.length < 2) return;
+      (byDay[e.date] || []).forEach(function(x) {
+        if (x.cust.length >= 2 && (k.indexOf(x.cust) >= 0 || x.cust.indexOf(k) >= 0)) addWent(x.no, e.date, e.staff);
+      });
+    });
+    Object.keys(went).forEach(function(k) {
+      var p = k.split('|'), x = est[p[0]], set = went[k], day = byD[p[1]];
+      if (x && day && set['高山'] && (x.koji === p[1] || x.sumi === p[1])) day.koji += x.total / Object.keys(set).length / 1000;
+    });
+    E.forEach(function(x) { if (x.sokubai && x.tan === '高山' && byD[x.seiyaku]) byD[x.seiyaku].koji += x.total / 1000; });
+  }
+  return days;
+}
+
+// temp（まとめPDFの一時スプレッドシート）の先頭に「グラフ」ページを足す
+function addDailyGraphSheet_(temp, ymd, nippoVals) {
+  var days = dailyGraphData_(ymd, nippoVals);
+  var d0 = new Date(ymd + 'T00:00:00+09:00');
+  var mm = d0.getMonth() + 1;
+
+  // 元データ（隠す。PDFには出ない）
+  var data = temp.insertSheet('グラフデータ');
+  var tbl = [['日', '高山', '伊藤', '高山 累計', '伊藤 累計', '', '日', '成約', '工事', '成約 累計', '工事 累計']];
+  var c = { tak: 0, ito: 0, sei: 0, koji: 0 };
+  for (var i = 0; i < 31; i++) {
+    var x = days[i], lab = String(i + 1);
+    if (x) {
+      c.tak += x.tak; c.ito += x.ito; c.sei += x.sei; c.koji += x.koji;
+      tbl.push([lab, Math.round(x.tak), Math.round(x.ito), Math.round(c.tak), Math.round(c.ito), '',
+                lab, Math.round(x.sei), Math.round(x.koji), Math.round(c.sei), Math.round(c.koji)]);
+    } else {
+      tbl.push([lab, null, null, null, null, '', lab, null, null, null, null]);
+    }
+  }
+  data.getRange(1, 1, tbl.length, 11).setValues(tbl);
+  data.getRange(2, 1, 31, 1).setNumberFormat('@');
+  data.getRange(2, 7, 31, 1).setNumberFormat('@');
+
+  var g = temp.insertSheet('グラフ');
+  temp.setActiveSheet(g); temp.moveActiveSheet(1);
+  g.setColumnWidths(1, 12, 80);
+  var fmt = function(n) { return Math.round(n).toLocaleString() + '千円'; };
+  g.getRange(1, 1, 1, 12).merge()
+    .setValue(mm + '月 日ごとの見積・成約・工事（' + mm + '/1〜' + Number(ymd.slice(8)) + '）　棒＝日ごと（左の目盛り）　線＝累計（右の目盛り）')
+    .setFontSize(12).setFontWeight('bold').setBackground('#1a3a5c').setFontColor('#ffffff');
+
+  function combo(col, title, names, colors, row) {
+    var ch = g.newChart().asComboChart()
+      .addRange(data.getRange(1, col, 32, 5))
+      .setNumHeaders(1)
+      .setTitle(title)
+      .setOption('series', {
+        0: { type: 'bars', color: colors[0], targetAxisIndex: 0 },
+        1: { type: 'bars', color: colors[1], targetAxisIndex: 0 },
+        2: { type: 'line', color: colors[0], targetAxisIndex: 1, pointSize: 4, lineWidth: 2 },
+        3: { type: 'line', color: colors[1], targetAxisIndex: 1, pointSize: 4, lineWidth: 2 }
+      })
+      .setOption('vAxes', { 0: { title: '日ごと（千円）', viewWindow: { min: 0 } }, 1: { title: '累計（千円）', viewWindow: { min: 0 } } })
+      .setOption('legend', { position: 'top' })
+      .setOption('hAxis', { showTextEvery: 1, textStyle: { fontSize: 9 } })
+      .setOption('width', 980).setOption('height', 300)
+      .setPosition(row, 1, 0, 0)
+      .build();
+    g.insertChart(ch);
+  }
+  var t = days.reduce(function(a, x) { a.tak += x.tak; a.ito += x.ito; a.sei += x.sei; a.koji += x.koji; return a; }, { tak: 0, ito: 0, sei: 0, koji: 0 });
+  combo(1, '見積（作った日）　高山 ' + fmt(t.tak) + '　伊藤 ' + fmt(t.ito), ['高山', '伊藤'], ['#1f5fbf', '#8e1f3a'], 2);
+  combo(7, '成約・工事　成約 ' + fmt(t.sei) + '　工事 ' + fmt(t.koji), ['成約', '工事'], ['#d62828', '#2a9d4b'], 17);
+  // チャートの下まで印刷範囲に入るよう、行を確保
+  g.getRange(32, 1).setValue(' ');
+  data.hideSheet();
+}
+
+// 試し：グラフページだけのPDFを作ってURLを返す（?action=graphtest&date=YYYY-MM-DD）
+function graphTestPdf_(ymd) {
+  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  var sheet = ss.getSheetByName('日報') || ss.getSheets()[0];
+  var vals = sheet.getRange(2, 1, sheet.getLastRow() - 1, 21).getValues();
+  var temp = SpreadsheetApp.create('Temp_グラフ試し_' + ymd);
+  addDailyGraphSheet_(temp, ymd, vals);
+  var first = temp.getSheets().filter(function(s) { return s.getName() === 'シート1' || s.getName() === 'Sheet1'; })[0];
+  if (first) temp.deleteSheet(first);
+  SpreadsheetApp.flush();
+  var url = 'https://docs.google.com/spreadsheets/d/' + temp.getId() +
+    '/export?format=pdf&size=A4&portrait=false&fitw=true&gridlines=false&top_margin=0.3&bottom_margin=0.3&left_margin=0.3&right_margin=0.3';
+  var res = UrlFetchApp.fetch(url, { headers: { 'Authorization': 'Bearer ' + ScriptApp.getOAuthToken() }, muteHttpExceptions: true });
+  DriveApp.getFileById(temp.getId()).setTrashed(true);
+  var folder = getWritableFolder_('NIPPO_SUMMARY_FOLDER_ID', null, '日報まとめ(PDF)');
+  var file = folder.createFile(res.getBlob().setName('グラフ試し_' + ymd + '.pdf'));
+  file.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
+  return file.getId();
+}
