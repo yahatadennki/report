@@ -678,7 +678,22 @@ function createKoujiPDF(data) {
   const file = getOrCreateFolder_('完了報告書(PDF)').createFile(pdfRes.getBlob().setName(fileName));
   file.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
 
-  if (data.noLine) return; // 過去分の一括再生成時はLINEを送らない
+  if (data.noLine) return; // 過去分の一括再生成時はLINE・メールを送らない
+
+  // 完了報告書はメールでも送る（PDF添付＋リンク）。2026-12-06〜
+  if (!isGencho && NIPPO_MAIL_ON && NIPPO_MAIL_TO) {
+    try {
+      MailApp.sendEmail({
+        to: NIPPO_MAIL_TO,
+        subject: '【完了報告書】' + (data.date || '') + ' ' + (data.visitName || '') + ' 様（' + (data.staff || '') + '）',
+        body: '完了報告書ができました。\n\n日付：' + (data.date || '') + '\n担当：' + (data.staff || '') +
+          '\n現場：' + (data.visitName || '') + ' 様\n作業：' + wt + '\n写真：' + photos.length + '枚\n\n' + file.getUrl(),
+        attachments: [file.getBlob()]
+      });
+    } catch (mailErr) {
+      try { SpreadsheetApp.getActiveSpreadsheet().getSheets()[0].appendRow(['完了報告書メールエラー', new Date(), String(data.visitName || ''), String(mailErr)]); } catch (e) {}
+    }
+  }
 
   // 報告書PDFをオーナーのLINEへ送信（商品見積と同じ方式）
   try {
