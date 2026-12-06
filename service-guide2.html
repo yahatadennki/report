@@ -1,0 +1,772 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>サービスガイド2 - ヤハタデンキ</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Hiragino Sans', 'Hiragino Kaku Gothic ProN', sans-serif;
+            background: #f0f4f8;
+            color: #222;
+            line-height: 1.85;
+            padding-bottom: 60px;
+        }
+
+        /* ヘッダー */
+        .header {
+            background: linear-gradient(135deg, #b71c1c 0%, #e53935 60%, #ef5350 100%);
+            color: #fff;
+            padding: 32px 20px 28px;
+            text-align: center;
+        }
+        .header .label {
+            font-size: 11px;
+            letter-spacing: 3px;
+            opacity: 0.75;
+            margin-bottom: 8px;
+            text-transform: uppercase;
+        }
+        .header h1 { font-size: 22px; font-weight: 700; margin-bottom: 6px; }
+        .header .sub { font-size: 13px; opacity: 0.85; }
+
+        .container { max-width: 760px; margin: 0 auto; padding: 0 16px; }
+
+        /* 目次 */
+        .toc {
+            background: #fff;
+            border-radius: 12px;
+            padding: 22px 20px;
+            margin: 20px 0;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.07);
+        }
+        .toc-title {
+            font-size: 11px;
+            letter-spacing: 2px;
+            color: #e53935;
+            font-weight: 700;
+            margin-bottom: 14px;
+            text-transform: uppercase;
+        }
+        .toc a {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: 10px 0;
+            border-bottom: 1px solid #f0f0f0;
+            color: #333;
+            text-decoration: none;
+            font-size: 14px;
+        }
+        .toc a:last-child { border-bottom: none; }
+        .toc a:hover { color: #e53935; }
+        .toc-num {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            width: 24px;
+            height: 24px;
+            background: #ffebee;
+            color: #e53935;
+            border-radius: 50%;
+            font-size: 12px;
+            font-weight: 700;
+            flex-shrink: 0;
+        }
+
+        /* セクション共通 */
+        .section {
+            background: #fff;
+            border-radius: 12px;
+            padding: 28px 22px;
+            margin: 16px 0;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.06);
+        }
+        .section-label {
+            font-size: 10px;
+            letter-spacing: 2px;
+            color: #e53935;
+            font-weight: 700;
+            margin-bottom: 6px;
+            text-transform: uppercase;
+        }
+        .section h2 {
+            font-size: 20px;
+            font-weight: 700;
+            color: #b71c1c;
+            margin-bottom: 18px;
+            padding-bottom: 12px;
+            border-bottom: 2px solid #ffebee;
+        }
+        .section h3 {
+            font-size: 15px;
+            font-weight: 700;
+            color: #e53935;
+            margin: 20px 0 10px;
+        }
+        p { font-size: 14px; margin-bottom: 12px; color: #444; }
+
+        /* ゴールデンサークル */
+        .golden-circle {
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+            margin: 16px 0;
+        }
+        .circle-item {
+            border-radius: 10px;
+            padding: 18px 20px;
+            position: relative;
+        }
+        .circle-why {
+            background: #b71c1c;
+            color: #fff;
+        }
+        .circle-how {
+            background: #e53935;
+            color: #fff;
+        }
+        .circle-what {
+            background: #ffebee;
+            color: #b71c1c;
+        }
+        .circle-badge {
+            font-size: 10px;
+            letter-spacing: 2px;
+            font-weight: 700;
+            opacity: 0.75;
+            margin-bottom: 6px;
+            display: block;
+        }
+        .circle-title {
+            font-size: 17px;
+            font-weight: 700;
+            margin-bottom: 8px;
+        }
+        .circle-body {
+            font-size: 13px;
+            line-height: 1.75;
+            opacity: 0.92;
+        }
+        .circle-what .circle-body { color: #333; opacity: 1; }
+
+        /* 矢印 */
+        .arrow {
+            text-align: center;
+            color: #e53935;
+            font-size: 20px;
+            line-height: 1;
+        }
+
+        /* ステップカード */
+        .step-card {
+            border-radius: 10px;
+            overflow: hidden;
+            border: 2px solid #e0e0e0;
+            margin-bottom: 16px;
+        }
+        .step-header {
+            padding: 16px 20px;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+        .step-icon {
+            font-size: 28px;
+            line-height: 1;
+        }
+        .step-name { font-size: 17px; font-weight: 700; color: #fff; }
+        .step-tagline { font-size: 12px; opacity: 0.9; color: #fff; margin-top: 3px; }
+        .step-body {
+            padding: 18px 20px;
+            background: #fff;
+        }
+        .step-why {
+            font-size: 13px;
+            color: #444;
+            margin-bottom: 14px;
+            line-height: 1.8;
+            background: #f9f9f9;
+            padding: 12px;
+            border-radius: 6px;
+        }
+        .step-list {
+            list-style: none;
+            margin: 0;
+            padding: 0;
+        }
+        .step-list li {
+            font-size: 13px;
+            padding: 8px 0;
+            border-bottom: 1px solid #f5f5f5;
+            color: #555;
+            display: flex;
+            align-items: flex-start;
+            gap: 8px;
+        }
+        .step-list li:last-child { border-bottom: none; }
+        .step-list li::before { content: "→"; color: #e53935; flex-shrink: 0; }
+
+        .step1 .step-header { background: linear-gradient(135deg, #f57f17, #ffa000); }
+        .step2 .step-header { background: linear-gradient(135deg, #b71c1c, #e53935); }
+
+        /* 連携図 */
+        .flow {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 4px;
+            margin: 20px 0;
+        }
+        .flow-box {
+            width: 100%;
+            max-width: 340px;
+            background: #ffebee;
+            border-radius: 8px;
+            padding: 12px 16px;
+            text-align: center;
+            font-size: 13px;
+            font-weight: 700;
+            color: #b71c1c;
+        }
+        .flow-arrow {
+            color: #e53935;
+            font-size: 18px;
+        }
+
+        /* サマリーボックス */
+        .summary-box {
+            background: linear-gradient(135deg, #ffebee, #f1f8f4);
+            border-left: 4px solid #e53935;
+            padding: 18px 20px;
+            border-radius: 8px;
+            margin: 20px 0;
+        }
+        .summary-box h3 {
+            font-size: 15px;
+            color: #b71c1c;
+            margin: 0 0 10px 0;
+        }
+        .summary-box p {
+            font-size: 13px;
+            line-height: 1.8;
+            margin: 0;
+        }
+
+        /* 戻るリンク */
+        .back-top {
+            display: inline-block;
+            margin-top: 20px;
+            font-size: 12px;
+            color: #e53935;
+            text-decoration: none;
+        }
+        .back-top:hover { text-decoration: underline; }
+
+        /* フッター */
+        .footer {
+            text-align: center;
+            padding: 30px 20px;
+            font-size: 11px;
+            color: #999;
+            line-height: 1.8;
+        }
+    .kau-table{width:100%;border-collapse:collapse;font-size:14px;margin-top:10px}.kau-table th,.kau-table td{border:1px solid #e0e0e0;padding:8px;text-align:left;vertical-align:top}.kau-table th{background:#fff3e0}
+    </style>
+</head>
+<body>
+
+<div class="header">
+    <div class="label">Service Staff Guide</div>
+    <h1>🔧 サービスガイド2</h1>
+    <div class="sub">ヤハタデンキ</div>
+</div>
+
+<div class="container">
+
+    <!-- 目次 -->
+    <div class="toc">
+        <div class="toc-title">Contents</div>
+        <a href="#s0"><span class="toc-num">00</span>はじめに：お客さまは「いつ」「どこで」買うの？</a>
+        <a href="#s1"><span class="toc-num">01</span>サービススタッフとは？</a>
+        <a href="#s2"><span class="toc-num">02</span>仕事の2つのステップ</a>
+        <a href="#s3"><span class="toc-num">03</span>主な業務</a>
+        <a href="#s3b"><span class="toc-num">04</span>やり方は自由、きまりは1つ</a>
+        <a href="#s4"><span class="toc-num">05</span>他部門との連携</a>
+        <a href="#s5"><span class="toc-num">06</span>あなたの仕事が生み出すもの</a>
+    </div>
+
+    <!-- 0. はじめに：いつ・どこで買うの？ -->
+    <div class="section" id="s0">
+        <div class="section-label">はじめに</div>
+        <h2>お客さまは「いつ」「どこで」買うの？</h2>
+
+        <p>
+            サービスの仕事をはじめる前に、いちばん最初に覚えてほしいことです。<br>
+            お客さまが家電を買うきっかけは、だいたい3つです。
+        </p>
+        <p style="font-size:17px;font-weight:bold;margin:12px 0;">
+            ① 壊れたとき　② 古くなったとき　③ 欲しいものができたとき
+        </p>
+        <p>
+            このきっかけが来たときに、「ヤハタデンキに頼もう」と思い出してもらえるかどうか。ここが分かれ道です。
+            3つのきっかけそれぞれに、わたしたちにできることがあります。
+        </p>
+
+        <div class="step-card" style="border-color:#e0e0e0; margin:18px 0 16px;">
+            <div class="step-header" style="background:linear-gradient(135deg,#b71c1c,#e53935);">
+                <div class="step-icon">⚡</div>
+                <div><div class="step-name">① 壊れたとき：「早い」がいちばんの武器</div><div class="step-tagline">すぐ行く！ すぐ見積もる！ すぐ段取りする！</div></div>
+            </div>
+            <div class="step-body">
+                <div class="step-why">
+                    壊れたとき、お客さまは困っています。冷蔵庫が止まった、エアコンがつかない、お風呂が沸かない。毎日の暮らしがそこで止まってしまいます。<br><br>
+                    そんなとき、どちらのお店を選ぶでしょう？<br>
+                    ・安いけれど、来てくれるのは1週間後のお店<br>
+                    ・少し高くても、今日すぐ来てくれるお店<br><br>
+                    困っているときほど、<strong>「すぐ来てくれる」ことがいちばんうれしい</strong>のです。
+                </div>
+                <ul class="step-list">
+                    <li><strong>すぐ行く！</strong></li>
+                    <li><strong>すぐ見積もる！</strong></li>
+                    <li><strong>すぐ段取りする！</strong></li>
+                    <li>大きなお店にはなかなかできない、わたしたちだからできること。「早い」は、それだけで選ばれる理由になります</li>
+                </ul>
+            </div>
+        </div>
+
+        <div class="step-card" style="border-color:#e0e0e0; margin-bottom:16px;">
+            <div class="step-header" style="background:linear-gradient(135deg,#b71c1c,#e53935);">
+                <div class="step-icon">🔄</div>
+                <div><div class="step-name">② 古くなったとき：何かで呼ばれたときがチャンス</div><div class="step-tagline">いつでも提案できるように準備しておく</div></div>
+            </div>
+            <div class="step-body">
+                <div class="step-why">
+                    「そろそろ買い替えませんか？」と突然言われると、売り込みに聞こえてしまいます。<br>
+                    でも、困りごとを解決したあとは、お客さまの気持ちがほっとしています。
+                    そのタイミングで「そういえば、こちらの洗濯機は何年目ですか？」とひと言そえると、受け入れてもらいやすくなります。
+                </div>
+                <ul class="step-list">
+                    <li>エアコン点検にうかがったとき</li>
+                    <li>「リモコンが効かない」と呼ばれて、電池を替えたら直ったとき</li>
+                    <li>「テレビが映らない」と呼ばれて、コンセントを差したら直ったとき</li>
+                    <li>そのために、<strong>いつでも提案できるように準備</strong>しておく（カタログやチラシを持っておく、家電の年数を確かめておく など）</li>
+                </ul>
+            </div>
+        </div>
+
+        <div class="step-card" style="border-color:#e0e0e0; margin-bottom:16px;">
+            <div class="step-header" style="background:linear-gradient(135deg,#b71c1c,#e53935);">
+                <div class="step-icon">💡</div>
+                <div><div class="step-name">③ 欲しいものができたとき：ふだんから、お客さまを知っておく</div><div class="step-tagline">✓しておいて、新製品・キャンペーンのときにお知らせ</div></div>
+            </div>
+            <div class="step-body">
+                <div class="step-why">
+                    「こんなのが欲しかったの！」と言ってもらえるのは、お客さまのことをよく知っているからです。
+                    ふだんの訪問や会話のなかで、こんなことを覚えておきましょう。
+                </div>
+                <ul class="step-list">
+                    <li><strong>何に困っているか</strong>（「掃除が大変で…」「暑い部屋がある」など）</li>
+                    <li><strong>何をすると喜ぶか</strong>（料理が好き、孫が来るのが楽しみ、など）</li>
+                    <li><strong>買い替えを考えている商品</strong>に✓をつけておき、新製品やキャンペーンのときにお知らせする</li>
+                    <li>「覚えていてくれたんだ」と、きっと喜んでもらえます</li>
+                </ul>
+            </div>
+        </div>
+
+        <div class="summary-box">
+            <h3>まとめ</h3>
+            <table class="kau-table">
+                <tr><th>きっかけ</th><th>わたしたちにできること</th></tr>
+                <tr><td>壊れたとき</td><td><strong>すぐ行く・すぐ見積もる・すぐ段取りする</strong></td></tr>
+                <tr><td>古くなったとき</td><td>呼ばれたついでに<strong>ひと言提案</strong>（いつも準備）</td></tr>
+                <tr><td>欲しいものができたとき</td><td>ふだんから<strong>お客さまを知って、✓してお知らせ</strong></td></tr>
+            </table>
+            <p style="margin-top:10px;">
+                売るためではなく、<strong>お客さまが困ったとき、欲しいときに、いちばんに思い出してもらうため</strong>に。
+                ひとつずつ、できることからやっていきましょう。
+            </p>
+        </div>
+
+        <a href="#" class="back-top">▲ 目次へ</a>
+    </div>
+
+    <!-- 1. サービススタッフとは？ -->
+    <div class="section" id="s1">
+        <div class="section-label">Chapter 01</div>
+        <h2>サービススタッフとは？</h2>
+
+        <p>
+            サービススタッフは、お客様の「困った」を「よかった」に変える、
+            地域との最前線に立つ仕事です。
+        </p>
+
+        <div class="golden-circle">
+
+            <div class="circle-item circle-why">
+                <span class="circle-badge">なぜ ── この仕事の意義</span>
+                <div class="circle-title">お客様が安心して暮らせる地域をつくるため</div>
+                <div class="circle-body">
+                    家電は壊れます。使い方がわからなくなることもあります。
+                    そんなとき、すぐに駆けつけてくれる人がいることが、
+                    地域で暮らす安心感につながります。
+                    サービススタッフは「頼れる存在がいる」という安心そのものを届ける仕事です。
+                </div>
+            </div>
+
+            <div class="arrow">↓</div>
+
+            <div class="circle-item circle-how">
+                <span class="circle-badge">どのように ── 価値を届けるやり方</span>
+                <div class="circle-title">定期的な訪問と迅速な対応で信頼を積み重ねる</div>
+                <div class="circle-body">
+                    待っているだけでは信頼は生まれません。
+                    定期点検でお客様の暮らしを見守り、困りごとには即座に対応する。
+                    この積み重ねが「何かあればヤハタさんに」という関係をつくります。
+                    点検・配達とお困りごと対応の両方で、観察力・提案力・対応力を磨き、
+                    お客様にとってなくてはならない存在になります。
+                </div>
+            </div>
+
+            <div class="arrow">↓</div>
+
+            <div class="circle-item circle-what">
+                <span class="circle-badge">何をするか ── 具体的な仕事</span>
+                <div class="circle-title">定期点検・お困りごと対応・修理・見積り・配達</div>
+                <div class="circle-body">
+                    エアコンフィルターの清掃、家電の点検、故障対応と修理、買い替えの見積り、
+                    小型家電の配達――これらすべては「お客様の安心」を実現するための手段です。
+                </div>
+            </div>
+
+        </div>
+        <a href="#" class="back-top">▲ 目次へ</a>
+    </div>
+
+    <!-- 2. 仕事の2つのステップ -->
+    <div class="section" id="s2">
+        <div class="section-label">Chapter 02</div>
+        <h2>仕事の2つのステップ</h2>
+
+        <p>
+            サービススタッフは、まず<strong>発生業務</strong>（お客様から呼ばれて伺う仕事）から始めます。
+            売上を上げながら何でもできるようになったら、<strong>担当区域</strong>を決めて、発生業務とメンテナンスの両方を受け持ちます。
+        </p>
+
+        <!-- ステップ1 -->
+        <div class="step-card step1">
+            <div class="step-header">
+                <div class="step-icon">🌱</div>
+                <div>
+                    <div class="step-name">ステップ1　発生業務（区域フリー）</div>
+                    <div class="step-tagline">呼ばれて伺う ── 売上を上げながら、何でもできるようになる</div>
+                </div>
+            </div>
+            <div class="step-body">
+                <div class="step-why">
+                    <strong>この仕事の目的:</strong><br>
+                    事務が受けた電話・公式LINEなど、お客様のお困りごとに対応します。
+                    区域は決めず、どこへでも伺います。いろいろなお宅・いろいろな困りごとに対応することで、
+                    修理・見積り・買い替えの提案まで、何でもできる力をつけます。
+                    「困ったときはヤハタさん」と頼られ、売上につなげる仕事です。
+                </div>
+                <ul class="step-list">
+                    <li>事務が受けた困りごとを、カレンダーで確かめてから伺う（区域はフリー）</li>
+                    <li>訪問して症状を確認し、一次対応を行う</li>
+                    <li>修理は、早さが大事なのでサービススタッフが行う。買い替えなら見積りを作成</li>
+                    <li>工事が必要なものは、工事スタッフへ引継ぐ</li>
+                    <li>伺ったついでに、ほかの家電の年数やお困りごとも見て、売上につなげる</li>
+                    <li>お客様の「ありがとう」を直接受け取り、信頼を深める</li>
+                </ul>
+            </div>
+        </div>
+
+        <!-- ステップ2 -->
+        <div class="step-card step2">
+            <div class="step-header">
+                <div class="step-icon">🌟</div>
+                <div>
+                    <div class="step-name">ステップ2　担当区域：発生業務＆メンテナンス</div>
+                    <div class="step-tagline">何でもできるようになったら ── 自分の区域のお客様を見守る</div>
+                </div>
+            </div>
+            <div class="step-body">
+                <div class="step-why">
+                    <strong>この仕事の目的:</strong><br>
+                    担当区域を決めて、その区域の発生業務と、点検などのメンテナンスの両方を受け持ちます。
+                    呼ばれたときも、こちらから伺うときも同じ人が行くので、
+                    お客様の暮らしをよく知り、「この人なら安心」と任せてもらえる関係をつくります。
+                </div>
+                <ul class="step-list">
+                    <li>担当区域の発生業務（お困りごと・修理・見積り）に対応する</li>
+                    <li>担当区域の定期点検・エアコンフィルター清掃など、メンテナンスで伺う</li>
+                    <li>お客様の暮らしを観察し、困りごとや交換時期に気づいて提案する</li>
+                    <li>顔を覚えてもらい、区域のお客様から頼られる存在になる</li>
+                </ul>
+            </div>
+        </div>
+
+        <div class="summary-box">
+            <h3>2つのステップのちがい</h3>
+            <p>
+                <strong>ステップ1 発生業務のみ:</strong> 区域フリー → 呼ばれて伺う → 売上を上げ、何でもできるようになる<br>
+                <strong>ステップ2 担当区域:</strong> 区域を決める → 発生業務＆メンテナンス → 区域のお客様に頼られる存在になる
+            </p>
+        </div>
+
+        <a href="#" class="back-top">▲ 目次へ</a>
+    </div>
+
+    <!-- 3. 主な業務 -->
+    <div class="section" id="s3">
+        <div class="section-label">Chapter 03</div>
+        <h2>主な業務</h2>
+        <p>サービススタッフの仕事は多岐にわたりますが、すべては「お客様の安心」を実現するための活動です。</p>
+
+        <div class="step-card" style="border-color:#e0e0e0; margin-bottom:16px;">
+            <div class="step-header" style="background:linear-gradient(135deg,#b71c1c,#e53935);">
+                <div class="step-icon">📞</div>
+                <div><div class="step-name">発生業務</div><div class="step-tagline">お客様からのお困りごとの電話に対応</div></div>
+            </div>
+            <div class="step-body">
+                <div class="step-why">お客様からの様々なお困りごとの電話に迅速に対応します。困りごとを正確に把握し、適切な解決策を提案します。</div>
+                <ul class="step-list">
+                    <li>お客様からの電話を受け、困りごとの内容を確認する</li>
+                    <li>自分で対応できるものは迅速に対応する</li>
+                    <li>工事スタッフへの引継ぎが必要な場合は適切につなぐ</li>
+                </ul>
+            </div>
+        </div>
+
+        <div class="step-card" style="border-color:#e0e0e0; margin-bottom:16px;">
+            <div class="step-header" style="background:linear-gradient(135deg,#b71c1c,#e53935);">
+                <div class="step-icon">🔍</div>
+                <div><div class="step-name">点検＆提案活動</div><div class="step-tagline">エアコン点検・フォロー点検・買換提案</div></div>
+            </div>
+            <div class="step-body">
+                <div class="step-why">定期点検でお客様の家電の状態を確認し、安心をお届けします。10年以上経過した商品は買換の提案も積極的に行います。</div>
+                <ul class="step-list">
+                    <li>エアコン点検・フォロー点検・保証切れ前点検を実施する</li>
+                    <li>10年以上経過した商品は買換の提案を行う</li>
+                    <li>お客様の暮らしに合った提案を心がける</li>
+                </ul>
+            </div>
+        </div>
+
+        <div class="step-card" style="border-color:#e0e0e0; margin-bottom:16px;">
+            <div class="step-header" style="background:linear-gradient(135deg,#b71c1c,#e53935);">
+                <div class="step-icon">📄</div>
+                <div><div class="step-name">見積業務</div><div class="step-tagline">全ての事に対して素早く金額を提示する</div></div>
+            </div>
+            <div class="step-body">
+                <div class="step-why">お客様の要望にできるだけ素早く見積りを提示することで、スムーズな受注につながります。</div>
+                <ul class="step-list">
+                    <li>お客様の要望をヒアリングし、現地調査を行う</li>
+                    <li>工事スタッフと連携して工事内容・費用を確認する</li>
+                    <li>できるだけ全ての事に対して素早く金額を提示する</li>
+                </ul>
+            </div>
+        </div>
+
+        <div class="step-card" style="border-color:#e0e0e0; margin-bottom:16px;">
+            <div class="step-header" style="background:linear-gradient(135deg,#b71c1c,#e53935);">
+                <div class="step-icon">🚚</div>
+                <div><div class="step-name">配達業務</div><div class="step-tagline">1人で納品可能なもの・工事スタッフの補助</div></div>
+            </div>
+            <div class="step-body">
+                <div class="step-why">1人で納品可能な商品の配達や、工事スタッフの補助として配達をサポートします。配達時もお客様との関係づくりを大切にします。</div>
+                <ul class="step-list">
+                    <li>1人で納品可能な商品を配達する</li>
+                    <li>工事スタッフの補助として配達・運搬をサポートする</li>
+                    <li>配達時にお客様の困りごとを確認する</li>
+                </ul>
+            </div>
+        </div>
+
+        <div class="step-card" style="border-color:#e0e0e0; margin-bottom:16px;">
+            <div class="step-header" style="background:linear-gradient(135deg,#b71c1c,#e53935);">
+                <div class="step-icon">🎯</div>
+                <div><div class="step-name">売上目標</div><div class="step-tagline">店目標の確認と達成</div></div>
+            </div>
+            <div class="step-body">
+                <div class="step-why">店全体の売上目標を常に意識し、達成に向けて積極的に行動します。個人の活動が店全体の成果につながります。</div>
+                <ul class="step-list">
+                    <li>店の売上目標を確認し、意識して活動する</li>
+                    <li>見積り・提案・点検活動を通じて目標達成を目指す</li>
+                    <li>進捗を定期的に確認する</li>
+                </ul>
+            </div>
+        </div>
+
+        <div class="step-card" style="border-color:#e0e0e0; margin-bottom:16px;">
+            <div class="step-header" style="background:linear-gradient(135deg,#b71c1c,#e53935);">
+                <div class="step-icon">📦</div>
+                <div><div class="step-name">商品管理</div><div class="step-tagline">受発注／カタッテ・トシン・渡辺パイプなど</div></div>
+            </div>
+            <div class="step-body">
+                <div class="step-why">工事・サービスに必要な商品を適切に手配します。カタッテ・トシン・渡辺パイプなどの取引先と連携して、スムーズな受発注を行います。</div>
+                <ul class="step-list">
+                    <li>カタッテ・トシン・渡辺パイプなどへの発注を行う</li>
+                    <li>受注内容を確認し、必要な商品を手配する</li>
+                    <li>在庫状況を把握し、不足が生じないようにする</li>
+                </ul>
+            </div>
+        </div>
+
+        <div class="step-card" style="border-color:#e0e0e0; margin-bottom:16px;">
+            <div class="step-header" style="background:linear-gradient(135deg,#b71c1c,#e53935);">
+                <div class="step-icon">🏪</div>
+                <div><div class="step-name">倉庫管理</div><div class="step-tagline">整理・売約済の準備</div></div>
+            </div>
+            <div class="step-body">
+                <div class="step-why">倉庫を整理整頓し、売約済商品をすぐに出荷できる状態に保ちます。倉庫の状態がスムーズな工事・配達を支えます。</div>
+                <ul class="step-list">
+                    <li>倉庫内を整理整頓する</li>
+                    <li>売約済商品の準備・管理を行う</li>
+                    <li>在庫の状態を把握し、必要に応じて事務スタッフに連絡する</li>
+                </ul>
+            </div>
+        </div>
+
+        <div class="step-card" style="border-color:#e0e0e0; margin-bottom:16px;">
+            <div class="step-header" style="background:linear-gradient(135deg,#b71c1c,#e53935);">
+                <div class="step-icon">📰</div>
+                <div><div class="step-name">かわらばんメンテナンスコーナー担当</div><div class="step-tagline">写真を提供してお客様に情報を届ける</div></div>
+            </div>
+            <div class="step-body">
+                <div class="step-why">かわらばんのメンテナンスコーナーの担当として、現場の写真を提供します。お客様に役立つメンテナンス情報を届けます。</div>
+                <ul class="step-list">
+                    <li>現場でのメンテナンス作業の写真を撮影・提供する</li>
+                    <li>お客様に役立つ情報をかわらばんに反映させる</li>
+                </ul>
+            </div>
+        </div>
+
+        <div class="step-card" style="border-color:#e0e0e0; margin-bottom:16px;">
+            <div class="step-header" style="background:linear-gradient(135deg,#b71c1c,#e53935);">
+                <div class="step-icon">📝</div>
+                <div><div class="step-name">日報記入</div><div class="step-tagline">業務日報・受注日報を記録する</div></div>
+            </div>
+            <div class="step-body">
+                <div class="step-why">日々の業務と受注内容を記録することで、チーム全体の情報共有と売上管理に役立てます。</div>
+                <ul class="step-list">
+                    <li>業務日報に当日の作業内容・時間を記入する</li>
+                    <li>受注日報に受注した商品・工事内容を記入する</li>
+                    <li>気づいたことや改善点も記入する</li>
+                </ul>
+            </div>
+        </div>
+
+        <a href="#" class="back-top">▲ 目次へ</a>
+    </div>
+
+    <!-- きまりは1つだけ -->
+    <div class="section" id="s3b">
+        <div class="section-label">Chapter 04</div>
+        <h2>やり方は、自由。きまりは1つだけ。</h2>
+
+        <p>
+            仕事の進め方は、自分でやりやすいように決めてください。<br>
+            ミスは誰にでもあります。気づいたらすぐに伝えてくれれば、みんなでカバーします。
+        </p>
+
+        <p><strong>きまりは「お客様に迷惑をかけないこと」、これだけです。</strong></p>
+
+        <p>
+            お客様は、私たちを信じて、予定を空けて待っています。<br>
+            <strong>約束の日に、約束どおり、きちんと終わらせる。帰ったあとも、安心が残る仕事を。</strong>
+        </p>
+
+        <a href="#" class="back-top">▲ 目次へ</a>
+    </div>
+
+    <!-- 5. 他部門との連携 -->
+    <div class="section" id="s4">
+        <div class="section-label">Chapter 05</div>
+        <h2>他部門との連携</h2>
+
+        <p>
+            サービススタッフは一人で完結する仕事ではありません。
+            4つの部門が連携することで、お客様の「安心」が生まれます。
+        </p>
+
+        <div class="flow">
+            <div class="flow-box" style="background:#fff3e0; color:#f57f17;">
+                🌻 ひまわりスタッフ<br>
+                <span style="font-weight:normal; font-size:12px;">定期訪問で関係づくり・困りごとをキャッチ</span>
+            </div>
+            <div class="flow-arrow">↓</div>
+            <div class="flow-box" style="background:#ffebee; color:#b71c1c;">
+                🔧 サービススタッフ<br>
+                <span style="font-weight:normal; font-size:12px;">点検・お困りごと対応・修理・見積り・配達</span>
+            </div>
+            <div class="flow-arrow">↓</div>
+            <div class="flow-box" style="background:#ffebee; color:#b71c1c;">
+                ⚙️ 工事スタッフ<br>
+                <span style="font-weight:normal; font-size:12px;">取り付け・設置</span>
+            </div>
+            <div class="flow-arrow">↓</div>
+            <div class="flow-box" style="background:#eceff1; color:#455a64;">
+                🗂 事務スタッフ<br>
+                <span style="font-weight:normal; font-size:12px;">情報管理・スケジュール調整・連携</span>
+            </div>
+        </div>
+
+        <h3>サービススタッフが果たす役割</h3>
+        <p>
+            サービススタッフは「お客様の困りごと」と「工事スタッフの技術」をつなぐ架け橋です。
+            ひまわりスタッフがキャッチした情報を受け取り、
+            自分で対応できることは対応し、
+            工事が必要なら工事スタッフへ適切に引き継ぐ。
+            この連携がスムーズであることが、お客様の満足につながります。
+        </p>
+
+        <a href="#" class="back-top">▲ 目次へ</a>
+    </div>
+
+    <!-- 4. あなたの仕事が生み出すもの -->
+    <div class="section" id="s5">
+        <div class="section-label">Chapter 06</div>
+        <h2>あなたの仕事が生み出すもの</h2>
+
+        <p>
+            サービススタッフは、お客様に「ありがとう」と言っていただける仕事です。
+        </p>
+
+        <p>
+            「テレビが映るようになって助かったよ」<br>
+            「定期的に点検してくれて安心だね」
+        </p>
+
+        <p>
+            こうした言葉が、毎日の仕事の中で聞けます。
+            これは、どの業界でもそう多くはない、誇れる瞬間です。
+        </p>
+
+        <div class="summary-box">
+            <h3>サービススタッフの誇り</h3>
+            <p>
+                地域のお客様の暮らしに笑顔と安心をお届けすること。<br>
+                それがすべての仕事の出発点であり、<br>
+                あなたがここにいる理由です。
+            </p>
+        </div>
+
+        <p style="font-size:13px; color:#666; margin-top:20px;">
+            直接的な作業手順や詳細なマニュアルは、別途用意されています。<br>
+            このガイドでは「サービススタッフとは何か」という本質を理解してください。
+        </p>
+
+        <a href="#" class="back-top">▲ 目次へ</a>
+    </div>
+
+    <div class="footer">
+        ヤハタデンキ　〒263-0005 千葉市稲毛区長沼町330-24　TEL: 043-259-0463<br>
+        作成日：2026年5月16日／サービスガイド2：2026年12月7日
+    </div>
+
+</div>
+</body>
+</html>
