@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>資金繰り表 情報記入用紙</title>
+<style>
+@page { size: A4 portrait; margin: 9mm 10mm; }
+* { box-sizing: border-box; }
+body { margin: 0; font-family: "Hiragino Kaku Gothic ProN", "Yu Gothic", "Meiryo", sans-serif; color: #111; background: #eee; }
+.page { width: 210mm; min-height: 297mm; margin: 8px auto; padding: 9mm 10mm; background: #fff; }
+.page + .page { page-break-before: always; }
+.head { display: flex; justify-content: space-between; align-items: flex-end; border-bottom: 2px solid #111; padding-bottom: 2mm; margin-bottom: 3mm; }
+h1 { font-size: 15pt; margin: 0; }
+.who { font-size: 9.5pt; white-space: nowrap; }
+.who span { display: inline-block; border-bottom: 1px solid #111; min-width: 26mm; margin: 0 1mm; }
+.lead { font-size: 8.5pt; color: #444; margin: 0 0 2mm; }
+h2 { font-size: 10.5pt; margin: 4mm 0 1.2mm; padding: 1mm 2mm; background: #e6eef8; border-left: 4px solid #2a5ea8; }
+h2 small { font-weight: normal; font-size: 8pt; color: #444; margin-left: 2mm; }
+table { width: 100%; border-collapse: collapse; table-layout: fixed; font-size: 8.5pt; }
+th, td { border: 1px solid #555; padding: 0 1.5mm; height: 8.2mm; vertical-align: middle; }
+th { background: #f2f2f2; font-weight: bold; font-size: 7.8pt; height: 6.5mm; text-align: center; line-height: 1.2; }
+td.k { font-weight: bold; font-size: 8.3pt; line-height: 1.2; }
+td.pre { color: #666; font-size: 8pt; }
+.memo { border: 1px solid #555; height: 22mm; padding: 1mm 2mm; font-size: 8pt; color: #666; }
+.pno { text-align: right; font-size: 8pt; color: #666; margin-top: 2mm; }
+.print { position: fixed; right: 12px; bottom: 12px; padding: 10px 16px; font-size: 15px; background: #2a5ea8; color: #fff; border: none; border-radius: 8px; }
+@media print {
+  body { background: #fff; }
+  .page { margin: 0; padding: 0; width: auto; min-height: auto; }
+  .print { display: none; }
+}
+</style>
+</head>
+<body>
+<button class="print" onclick="print()">印刷する</button>
+
+<!-- 1枚目 -->
+<div class="page">
+  <div class="head">
+    <h1>資金繰り表 情報記入用紙</h1>
+    <div class="who">記入日<span></span>年<span style="min-width:8mm"></span>月<span style="min-width:8mm"></span>日　記入者<span></span></div>
+  </div>
+  <p class="lead">通帳・請求書・引落明細を見ながら書いてください。金額は円、分からない所は「？」で大丈夫です。</p>
+
+  <h2>1. 口座と現在の残高</h2>
+  <table>
+    <colgroup><col style="width:34%"><col style="width:26%"><col style="width:22%"><col style="width:18%"></colgroup>
+    <tr><th>口座（銀行・支店・種類）</th><th>主な用途</th><th>残高（円）</th><th>何日時点</th></tr>
+    <tr><td class="k">京葉銀行</td><td></td><td></td><td></td></tr>
+    <tr><td class="k">現金（店の金庫）</td><td></td><td></td><td></td></tr>
+    <tr><td></td><td></td><td></td><td></td></tr>
+    <tr><td></td><td></td><td></td><td></td></tr>
+  </table>
+
+  <h2>2. 入金のサイクル</h2>
+  <table>
+    <colgroup><col style="width:25%"><col style="width:11%"><col style="width:11%"><col style="width:20%"><col style="width:13%"><col style="width:20%"></colgroup>
+    <tr><th>入金の種類</th><th>締日</th><th>入金日</th><th>入金口座</th><th>手数料</th><th>月の目安額（円）</th></tr>
+    <tr><td class="k">売掛金（請求→回収）</td><td></td><td></td><td></td><td></td><td></td></tr>
+    <tr><td class="k">クレジット</td><td></td><td></td><td></td><td></td><td></td></tr>
+    <tr><td class="k">パナカード</td><td></td><td></td><td></td><td></td><td></td></tr>
+    <tr><td class="k">店頭の現金売上<br>（銀行に入れる日）</td><td></td><td></td><td></td><td></td><td></td></tr>
+    <tr><td></td><td></td><td></td><td></td><td></td><td></td></tr>
+  </table>
+
+  <h2>3. 仕入先の締日・支払日</h2>
+  <table>
+    <colgroup><col style="width:22%"><col style="width:11%"><col style="width:11%"><col style="width:20%"><col style="width:16%"><col style="width:20%"></colgroup>
+    <tr><th>仕入先</th><th>締日</th><th>支払日</th><th>支払方法<br>（振込・引落・現金）</th><th>支払口座</th><th>月の目安額（円）</th></tr>
+    <tr><td class="k">PMJ</td><td></td><td></td><td></td><td></td><td></td></tr>
+    <tr><td class="k">千葉トシン電機</td><td></td><td></td><td></td><td></td><td></td></tr>
+    <tr><td class="k">ミツウロコ</td><td></td><td></td><td></td><td></td><td></td></tr>
+    <tr><td class="k">渡辺パイプ</td><td></td><td></td><td></td><td></td><td></td></tr>
+    <tr><td></td><td></td><td></td><td></td><td></td><td></td></tr>
+    <tr><td></td><td></td><td></td><td></td><td></td><td></td></tr>
+  </table>
+
+  <h2>メモ <small>気づいたこと・分からなかったこと</small></h2>
+  <div class="memo"></div>
+  <div class="pno">1 / 2</div>
+</div>
+
+<!-- 2枚目 -->
+<div class="page">
+  <h2 style="margin-top:0">4. 毎月の決まった支払い</h2>
+  <table>
+    <colgroup><col style="width:26%"><col style="width:24%"><col style="width:13%"><col style="width:19%"><col style="width:18%"></colgroup>
+    <tr><th>項目</th><th>支払先</th><th>支払日</th><th>金額の目安（円）</th><th>支払口座</th></tr>
+    <tr><td class="k">給与</td><td></td><td></td><td></td><td></td></tr>
+    <tr><td class="k">社会保険料</td><td></td><td></td><td></td><td></td></tr>
+    <tr><td class="k">源泉所得税・住民税</td><td></td><td></td><td></td><td></td></tr>
+    <tr><td class="k">家賃・賃借料</td><td></td><td></td><td></td><td></td></tr>
+    <tr><td class="k">リース（PC・プリンタなど）</td><td></td><td></td><td></td><td></td></tr>
+    <tr><td class="k">車ローン</td><td></td><td></td><td></td><td></td></tr>
+    <tr><td class="k">保険料</td><td></td><td></td><td></td><td></td></tr>
+    <tr><td class="k">水道光熱費</td><td></td><td></td><td></td><td></td></tr>
+    <tr><td class="k">通信費（固定・携帯）</td><td></td><td></td><td></td><td></td></tr>
+    <tr><td class="k">税理士報酬</td><td></td><td></td><td></td><td></td></tr>
+    <tr><td class="k">外注費</td><td></td><td></td><td></td><td></td></tr>
+    <tr><td></td><td></td><td></td><td></td><td></td></tr>
+  </table>
+
+  <h2>5. 借入の返済</h2>
+  <table>
+    <colgroup><col style="width:21%"><col style="width:9%"><col style="width:14%"><col style="width:17%"><col style="width:9%"><col style="width:11%"><col style="width:8%"><col style="width:11%"></colgroup>
+    <tr><th>金融機関・種類</th><th>返済日</th><th>毎月の<br>返済額（円）</th><th>今の残高（円）<br>・何日時点</th><th>残り<br>回数</th><th>最終<br>返済日</th><th>金利</th><th>引落口座</th></tr>
+    <tr><td class="k">日本政策金融公庫<br>（旧 国民金融公庫）</td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
+    <tr><td class="k">京葉銀行 短期</td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
+    <tr><td class="k">京葉銀行 長期</td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
+    <tr><td class="k">京葉銀行 融資</td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
+    <tr><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
+  </table>
+
+  <h2>6. 年に数回の大きな支払い</h2>
+  <table>
+    <colgroup><col style="width:30%"><col style="width:22%"><col style="width:20%"><col style="width:28%"></colgroup>
+    <tr><th>項目</th><th>支払月</th><th>金額の目安（円）</th><th>メモ</th></tr>
+    <tr><td class="k">賞与</td><td class="pre">8月・12月</td><td></td><td></td></tr>
+    <tr><td class="k">消費税（中間・確定）</td><td></td><td></td><td></td></tr>
+    <tr><td class="k">法人税・事業税・住民税</td><td></td><td></td><td></td></tr>
+    <tr><td class="k">固定資産税</td><td></td><td></td><td></td></tr>
+    <tr><td class="k">自動車税</td><td class="pre">5月</td><td></td><td></td></tr>
+    <tr><td class="k">労働保険（年度更新）</td><td></td><td></td><td></td></tr>
+    <tr><td class="k">車検・車両保険</td><td></td><td></td><td></td></tr>
+    <tr><td class="k">フェアの経費</td><td class="pre">7月・10月・12月・3月</td><td></td><td></td></tr>
+    <tr><td class="k">決算の税理士報酬</td><td></td><td></td><td></td></tr>
+    <tr><td></td><td></td><td></td><td></td></tr>
+  </table>
+  <div class="pno">2 / 2</div>
+</div>
+</body>
+</html>
