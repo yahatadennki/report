@@ -36,6 +36,7 @@ function fundaJson_() {
     });
   } catch (e) {}
   try { out.perfect = fundaPerfect_(); } catch (e) {}   // パーフェクトMACD（4通貨。funda_perfect.js）
+  try { out.iv = fundaIv_(out.price); } catch (e) {}   // ドル円の介入リスク(%)
   try { var ai = fundaAiForApp_(); if (ai) out.ai = ai; } catch (e) {}   // AIの読み（お試し期間中だけ。funda_ai.js）
   return JSON.stringify(out);
 }
@@ -293,4 +294,16 @@ function fundaMacdDiag_() {
     L.push(g.join(' '));
   });
   return L.join(String.fromCharCode(10));
+}
+
+// ── ドル円の為替介入リスク(%) ＝ 水準 × スピード（目安。確率ではない）──
+//   水準：150円で0 → 162円で最大　スピード：直近20日の安値からの上げ幅/10円、5日の安値からの上げ幅/5円 の大きい方
+//   リスク = 水準 × (0.4 + 0.6×スピード)
+//   過去の介入(2024)の前日：4/26 59% ・ 4/30 52% ・ 7/10 68%（全期間の中央値16%・上位3%が56%）
+function fundaIv_(price) {
+  var dy = fetchDailyCached_('USD/JPY'), c = dy.closes.slice(0, -1), p = price || dy.closes[dy.closes.length - 1];
+  var cl = function(v) { return Math.max(0, Math.min(1, v)); };
+  var lo20 = Math.min.apply(null, c.slice(-20)), lo5 = Math.min.apply(null, c.slice(-5));
+  var L = cl((p - 150) / 12), S = cl(Math.max((p - lo20) / 10, (p - lo5) / 5));
+  return { pct: Math.round(100 * L * (0.4 + 0.6 * S)), up20: Math.round((p - lo20) * 100) / 100, up5: Math.round((p - lo5) * 100) / 100 };
 }
