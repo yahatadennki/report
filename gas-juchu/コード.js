@@ -308,7 +308,7 @@ function authorize() {
 // ウェブアプリとしてHTMLを配信
 function doGet(e) {
   // 高山・伊藤・服部のカレンダー予定（添付の見積書つき）。集計用・読むだけ
-  if (e && e.parameter && e.parameter.action === 'calsum' && e.parameter.pin === '4926') {
+  if (e && e.parameter && e.parameter.action === 'calsum' && e.parameter.pin === '7860') {
     const cals = [['高山', 'yawata51@gmail.com'], ['伊藤', 'yahata.itou@gmail.com'], ['服部', 'yahata.hattori@gmail.com']];
     const from = e.parameter.from + 'T00:00:00+09:00', to = e.parameter.to + 'T23:59:59+09:00';
     const out = [];

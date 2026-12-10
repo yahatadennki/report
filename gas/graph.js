@@ -67,7 +67,7 @@ function dailyGraphData_(ymd, nippoVals) {
   if (!takNippo) {
     var cal = [];
     try {
-      cal = JSON.parse(UrlFetchApp.fetch(GRAPH_JUCHU_URL + '?action=calsum&pin=4926&from=' + ym + '-01&to=' + ymd,
+      cal = JSON.parse(UrlFetchApp.fetch(GRAPH_JUCHU_URL + '?action=calsum&pin=7860&from=' + ym + '-01&to=' + ymd,
         { muteHttpExceptions: true }).getContentText());
     } catch (e) { cal = []; }
     var went = {};

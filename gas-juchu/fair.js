@@ -107,7 +107,7 @@ function fairGet_(e) {
   if (p.action === 'fairInfo') return fairInfoGet_();
   if (p.action === 'fairUriage') return fairUriage_();
   if (p.action === 'fairNippo') return fairJson_(fairNippo_());
-  if (p.action === 'fairFillCard' && p.pin === '4926') return fairFillCard_(JSON.parse(p.items || '[]'));
+  if (p.action === 'fairFillCard' && p.pin === '7860') return fairFillCard_(JSON.parse(p.items || '[]'));
   const g = giftGet_(p); if (g) return g;
   if (p.action !== 'fairList') return null;
   const date = String(p.date || Utilities.formatDate(new Date(), 'Asia/Tokyo', 'yyyy-MM-dd'));
@@ -430,7 +430,7 @@ function fairUriageData_() {
   const info = infoRead_();
   const t = Utilities.formatDate(new Date(), 'Asia/Tokyo', 'yyyy-MM-dd');
   const start = info.start || t, end = info.end || info.start || t;
-  const res = UrlFetchApp.fetch(SHOHIN_URL + '?action=fairUriage&pin=4926&start=' + start + '&end=' + end, { muteHttpExceptions: true });
+  const res = UrlFetchApp.fetch(SHOHIN_URL + '?action=fairUriage&pin=7860&start=' + start + '&end=' + end, { muteHttpExceptions: true });
   const j = JSON.parse(res.getContentText());
   if (!j.ok) return { ok: false };
   // 来店した人か（名前の空白を除いて比べる）
@@ -464,7 +464,7 @@ function fairUriageData_() {
 
 // ★一度だけエディタで実行する：フェア売上を読むための許可（外のアプリを読む権限）
 function フェア売上の許可() {
-  UrlFetchApp.fetch(SHOHIN_URL + '?action=fairUriage&pin=4926');
+  UrlFetchApp.fetch(SHOHIN_URL + '?action=fairUriage&pin=7860');
   return 'OK';
 }
 

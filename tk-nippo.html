@@ -67,7 +67,7 @@ var GAS = "https://script.google.com/macros/s/AKfycbwDhQVpdoB_Dt92NXiCXHFHREWf8O
 var KINDS = ["工事","配達","点検","修理","現調","お困りごと対応","商談","集金","その他"];
 var items = [], blanks = 0;
 
-(function(){var KEY='yahataKeieiAuth_v2',PIN='4926';
+(function(){var KEY='yahataKeieiAuth_v1',PIN='7860';
 function reveal(){document.getElementById('pinGate').classList.add('hidden');}
 window.checkPin=function(){var v=(document.getElementById('pinInput').value||'').trim();
  if(v===PIN){try{localStorage.setItem(KEY,'1')}catch(e){}reveal();}else document.getElementById('pinErr').textContent='PINが違います';};

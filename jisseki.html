@@ -223,7 +223,7 @@ bs.forEach(b=>b.onchange=show);document.querySelectorAll(".mnav [data-q]").forEa
 </section>
 <button class="print-btn" onclick="window.print()">🖨️ 印刷する</button>
 <script>
-(function(){var KEY='yahataKeieiAuth_v2',PIN='4926';
+(function(){var KEY='yahataKeieiAuth_v1',PIN='7860';
 function reveal(){document.getElementById('pinGate').classList.add('hidden');}
 window.checkPin=function(){var v=(document.getElementById('pinInput').value||'').trim();
  if(v===PIN){try{localStorage.setItem(KEY,'1')}catch(e){}reveal();}else document.getElementById('pinErr').textContent='PINが違います';};
