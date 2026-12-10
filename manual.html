@@ -3963,10 +3963,10 @@
   // アドレスの #view-◯◯ でそのガイドを開く（経営ポータルの職種ガイドから）
   if (/^#view-/.test(location.hash)) showView(location.hash.slice(1));
 
-  // ===== PINロック（7860）。※Artifactはソースが見えるため簡易的な目隠しです =====
+  // ===== PINロック（6858）。※Artifactはソースが見えるため簡易的な目隠しです =====
   (function () {
-    var KEY = 'yahataManualAuth_v1';
-    var PIN = '7860';
+    var KEY = 'yahataManualAuth_v2';
+    var PIN = '6858';
     function reveal() { var g = document.getElementById('pinGate'); if (g) g.classList.add('hidden'); }
     window.checkPin = function () {
       var v = (document.getElementById('pinInput').value || '').trim();

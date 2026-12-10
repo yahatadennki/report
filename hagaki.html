@@ -136,7 +136,7 @@ let DATA = [];
 let filterKu = '';
 
 /* ===== PIN ===== */
-const PIN = '7860', PKEY = 'hagaki_pin_ok';
+const PIN = '6858', PKEY = 'hagaki_pin_ok2';
 function checkPin() {
   const v = (document.getElementById('pinInput').value || '').trim();
   if (v === PIN) { try { localStorage.setItem(PKEY, '1'); } catch (e) {} reveal(); }

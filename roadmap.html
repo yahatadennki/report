@@ -719,10 +719,10 @@
 
   renderRecords();
 
-  // ===== PINロック（7860）※軽い目隠しです =====
+  // ===== PINロック（6858）※軽い目隠しです =====
   (function () {
-    var KEY = 'yahataRoadmapAuth_v1';
-    var PIN = '7860';
+    var KEY = 'yahataRoadmapAuth_v2';
+    var PIN = '6858';
     function reveal() { var g = document.getElementById('pinGate'); if (g) g.classList.add('hidden'); }
     window.checkPin = function () {
       var v = (document.getElementById('pinInput').value || '').trim();
