@@ -248,7 +248,7 @@ function getProductMaster_() {
     return ContentService.createTextOutput(JSON.stringify(ts, null, 2));
   }
   // グラフページだけの試しPDF（送信なし）
-  if (e && e.parameter && e.parameter.action === 'graphtest' && e.parameter.pin === '7860') {
+  if (e && e.parameter && e.parameter.action === 'graphtest' && e.parameter.pin === '4926') {
     return ContentService.createTextOutput(graphTestPdf_(e.parameter.date));
   }
   // 一時：日報まとめを今すぐテスト送信（実行後に削除する）。date指定でその日を送信

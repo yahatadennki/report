@@ -115,8 +115,8 @@
 </div>
 <script>
 (function(){
-  const PIN_HASH = 'aa4b0d224e2b4488c6e3c5692347a0e26322d86dcb6bf01ab937e15d76037ee4';
-  const AUTH_KEY = 'kouji_auth';
+  const PIN_HASH = 'e96e85632cd66c4c1d9184b1d85eeaa66b830386ccb69d1f9fed089c30b92c82';
+  const AUTH_KEY = 'kouji_auth_v2';
   const AUTH_DAYS = 30;
   async function hashPin(pin){
     const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(pin));

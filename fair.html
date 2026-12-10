@@ -307,8 +307,8 @@
 
 <script>
 const GAS = 'https://script.google.com/macros/s/AKfycbybHVTvastbYdcePLc-WxDZtChBKtpcEPF7IYqMX4UPVs1TbfKnIhvnhlIJGtIfK8Y/exec';
-const PIN_HASH = 'e2f691407acb1efa4c9f9f8b1ae626cf6d9a4d96e73e207e9ea7f429293127a8';
-const AUTH_KEY = 'fair_auth_v1';
+const PIN_HASH = '3eb5e2c42f63d88b228bae3d0924c8bf1e9a3f0d94a0cea27fbf8102dd3e5825';
+const AUTH_KEY = 'fair_auth_v2';
 const STAFF = ['高山','伊藤','服部','石橋','角井','北沢','宇留野'];
 const AREAS = ['1区','2区','3区','4区','5区','6区','7区','8区','9区'];
 const CHKS = [['panaJoin','パナカード（フェアで入会）']];   // ✓はパナカード入会だけ（MD・用紙記入・クレジット・現金はやめた）
@@ -431,10 +431,10 @@ async function loadSum(){
     const fi = sumFairs().find(o => sumPick && o.start === sumPick) || (info && info.info) || {};
     const dates = sumDates(fi);
     const get = a => Promise.all(dates.map(d => fetch(GAS+'?action='+a+'&date='+d).then(r=>r.json())));
-    const ur = sumPick ? fetch(SHOHIN+'?action=fairUriage&pin=7860&start='+fi.start+'&end='+(fi.end||fi.start)).then(r=>r.json()).catch(()=>null) : loadUriage(true);
+    const ur = sumPick ? fetch(SHOHIN+'?action=fairUriage&pin=4926&start='+fi.start+'&end='+(fi.end||fi.start)).then(r=>r.json()).catch(()=>null) : loadUriage(true);
     const fe = fi.end || fi.start || TODAY, nx = sumFairs().map(o => o.start).filter(d => d && d > (fi.start||'')).sort()[0];
     const upto = nx ? ymd(new Date(new Date(nx+'T00:00:00').getTime() - 864e5)) : TODAY;
-    const af = fe < upto ? fetch(SHOHIN+'?action=fairUriage&pin=7860&start='+ymd(new Date(new Date(fe+'T00:00:00').getTime() + 864e5))+'&end='+upto).then(r=>r.json()).catch(()=>null) : null;
+    const af = fe < upto ? fetch(SHOHIN+'?action=fairUriage&pin=4926&start='+ymd(new Date(new Date(fe+'T00:00:00').getTime() + 864e5))+'&end='+upto).then(r=>r.json()).catch(()=>null) : null;
     const [vs, gs, u, a] = await Promise.all([get('fairList'), get('fairGiftList'), ur, af]);
     sumD = { dates, vs, gs, fi, u: (u && u.ok) ? u : null, after: (a && a.list) || [] };
     if (!dates.includes(sumDay)) sumDay = dates.includes(TODAY) ? TODAY : (dates.filter(d => d <= TODAY).pop() || dates[0]);
@@ -568,7 +568,7 @@ function sumAfter(dates, vs, U){
 async function fairTagSet(eNo, fd, del, b){
   if (b){ b.disabled = true; b.textContent = '入れています…'; }
   const x = (sumD.after || []).concat((sumD.u && sumD.u.list) || []).find(o => o.eNo === eNo) || {};
-  try { await fetch(SHOHIN+'?action=fairTag&pin=7860&eno='+encodeURIComponent(eNo)+'&fd='+fd+'&cust='+encodeURIComponent(x.cust||'')+(del?'&del=1':'')); } catch(e){}
+  try { await fetch(SHOHIN+'?action=fairTag&pin=4926&eno='+encodeURIComponent(eNo)+'&fd='+fd+'&cust='+encodeURIComponent(x.cust||'')+(del?'&del=1':'')); } catch(e){}
   uriageAt = 0; loadSum();
 }
 /* ---------- フェア日報（1日1枚。数字は自動、ひとことだけ書く） ---------- */
@@ -1048,7 +1048,7 @@ async function loadUriage(force){
   try {
     if (!info) await loadInfo();
     const i = (info && info.info) || {}, st = i.start || TODAY, en = i.end || st;
-    const j = await (await fetch(SHOHIN+'?action=fairUriage&pin=7860&start='+st+'&end='+en)).json();
+    const j = await (await fetch(SHOHIN+'?action=fairUriage&pin=4926&start='+st+'&end='+en)).json();
     if (j && j.ok){ uriage = j; renderList(); }
   } catch(e){}
   return uriage;
@@ -1152,7 +1152,7 @@ async function qLoad(){
     const upto = nx ? ymd(new Date(new Date(nx+'T00:00:00').getTime() - 864e5)) : TODAY;
     const [vs, gs, u] = await Promise.all([
       Promise.all(dates.map(d => get('fairList', d))), Promise.all(dates.map(d => get('fairGiftList', d))),
-      fetch(SHOHIN+'?action=fairUriage&pin=7860&start='+fi.start+'&end='+upto).then(r=>r.json()).catch(()=>null)]);
+      fetch(SHOHIN+'?action=fairUriage&pin=4926&start='+fi.start+'&end='+upto).then(r=>r.json()).catch(()=>null)]);
     const fe = fi.end || fi.start, who = new Set();
     dates.forEach((d, k) => {
       (Array.isArray(vs[k]) ? vs[k] : []).forEach(v => all.push(Object.assign({}, v, {kind:'raiten', date:d, fair:lb})));
