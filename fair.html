@@ -445,7 +445,21 @@ async function loadSum(){
 const sumMd = d => { const x = new Date(d+'T00:00:00'); return (x.getMonth()+1)+'/'+x.getDate()+'('+'日月火水木金土'[x.getDay()]+')'; };
 function drawSum(){
   const { dates, vs, gs } = sumD;
-  document.getElementById('sumBody').innerHTML = renderSum(dates, vs, gs, sumD.fi, sumD.u);
+  document.getElementById('sumBody').innerHTML = renderSum(dates, vs, gs, sumD.fi, sumD.u) + '<div id="regBox"><div class="msg">⏳ 何回来てくれているかを読み込んでいます…</div></div>';
+  drawReg();
+}
+// 今までのフェアに何回来てくれているか（いつも・半分以上・半分より少ない・初めて）
+async function drawReg(){
+  const D = await qLoad(), el = document.getElementById('regBox'); if (!el) return;
+  const nF = D.fairs.length, P = Object.values(qVisits(D));
+  const lbl = '<p class="lbl" style="margin-top:4px">🔁 何回来てくれているか（今までのフェア '+nF+'回）</p>';
+  if (nF < 2){ el.innerHTML = lbl + '<div class="msg">フェアが2回以上になると、いつも来てくれる人・半分来てくれる人が分かります（今は '+P.length+'人）</div>'; return; }
+  const G = [['🌟 毎回来てくれる', p => p.fairs.size === nF], ['😊 半分以上', p => p.fairs.size >= 2 && p.fairs.size < nF && p.fairs.size * 2 >= nF],
+             ['🙂 半分より少ない（2回以上）', p => p.fairs.size >= 2 && p.fairs.size * 2 < nF], ['🆕 1回だけ', p => p.fairs.size === 1]];
+  el.innerHTML = lbl + '<table class="sumt"><tr><th></th><th>人数</th><th>お名前（来た回数）</th></tr>' +
+    G.map(([t, f]) => { const a = P.filter(f).sort((x, y) => y.fairs.size - x.fairs.size);
+      return '<tr><td style="white-space:nowrap">'+t+'</td><td>'+a.length+'人</td><td style="text-align:left;font-size:12px">' +
+        (a.length > 40 ? '<details><summary>名前を見る</summary>' : '') + a.map(p => esc(p.name)+'('+p.fairs.size+')').join('、') + (a.length > 40 ? '</details>' : '') + '</td></tr>'; }).join('') + '</table>';
 }
 // 全部の日と期間の合計を横に並べる
 function renderSum(dates, vs, gs, fi, U){
@@ -1173,9 +1187,16 @@ async function qLoad2(){
   }));
   all.sort((p,q) => (q.date+(q.time||'')).localeCompare(p.date+(p.time||'')));
   est.sort((p,q) => String(q.made||q.date).localeCompare(String(p.made||p.date)));
-  const d = { key, at: Date.now(), all, est, ng };
+  const fairs = fs.map(fi => ({ start: fi.start, lb: fi.start.slice(0,4)+'年'+seasonOf(fi)+'フェア' })).sort((a,b) => a.start.localeCompare(b.start));
+  const d = { key, at: Date.now(), all, est, ng, fairs };
   if (!ng) qData = d;
   return d;
+}
+const qWho = v => v.code ? 'c'+String(v.code).replace(/\D/g,'').replace(/^0+/,'') : 'n'+qn(v.name);
+function qVisits(D){   // 人ごとに、来たフェア
+  const m = {};
+  D.all.filter(v => v.kind === 'raiten' && v.name).forEach(v => { const k = qWho(v); (m[k] = m[k] || { name: v.name, fairs: new Set() }).fairs.add(v.fair); });
+  return m;
 }
 async function doSearch(){
   const el = document.getElementById('qRes'), q = qn(document.getElementById('fq').value);
@@ -1194,7 +1215,11 @@ async function doSearch(){
   const eRow = x => '<div class="item"><div class="no" style="font-size:12px">'+(x.seiyaku?'🎉成約':'📝見積')+'</div><div class="b">' +
     '<div class="n">'+esc(x.cust)+' 様 <span class="s">'+esc(x.fair)+(x.after?'のあと':'')+' '+sumMd(x.made||x.date)+' '+(x.plan&&!x.seiyaku?'（プラン）':yen(x.total))+'</span></div>' +
     (x.goods||[]).map(g => '<div class="s">'+esc(g.k)+'　'+esc(g.n)+(g.c?'（'+esc(g.c)+'）':'')+(g.q>1?' ×'+g.q:'')+'</div>').join('') + '</div></div>';
-  el.innerHTML = (D.ng ? '<div class="msg" style="color:#dc2626">⚠ 一部読み込めませんでした（もう一度打つと読み直します）</div>' : '') +
+  const P = qVisits(D), nF = D.fairs.length, ks = [...new Set(V.filter(v => v.kind === 'raiten').map(qWho))].slice(0, 5);
+  const head = ks.map(k => { const p = P[k], n = p.fairs.size;
+    return '<div class="item" style="display:block;background:#fff7ed"><div class="n">'+esc(p.name)+' 様　<b style="color:#ea580c">来店 '+n+'回</b> ／ フェア '+nF+'回'+(nF > 1 ? '（'+Math.round(n/nF*100)+'%）' : '')+'</div><div>' +
+      D.fairs.map(f => '<span class="mk" style="'+(p.fairs.has(f.lb)?'':'opacity:.45')+'">'+(p.fairs.has(f.lb)?'✅ ':'－ ')+esc(f.lb)+'</span>').join('') + '</div></div>'; }).join('');
+  el.innerHTML = head + (D.ng ? '<div class="msg" style="color:#dc2626">⚠ 一部読み込めませんでした（もう一度打つと読み直します）</div>' : '') +
     ((!V.length && !E.length) ? '<div class="msg">見つかりません</div>' :
     (V.length ? '<p class="lbl">来店・配達 '+V.length+'件（タップで開く）</p>'+V.map(vRow).join('') : '') +
     (E.length ? '<p class="lbl">見積 '+E.length+'件</p>'+E.map(eRow).join('') : ''));
