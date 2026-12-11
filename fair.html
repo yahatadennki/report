@@ -286,7 +286,7 @@
   <div class="box">
     <p class="lbl"><span id="listTtl">本日の</span>来店一覧（タップで変更）</p>
     <div id="listDays"></div>
-    <input id="q" type="search" placeholder="🔍 名前・内容・型番でさがす（今までの全部のフェア）" oninput="clearTimeout(qT);qT=setTimeout(doSearch,300)" style="width:100%;padding:10px;font-size:16px;border:2px solid #fed7aa;border-radius:10px;margin:6px 0;box-sizing:border-box">
+    <input id="q" type="search" placeholder="🔍 名前・内容・型番でさがす（今までの全部のフェア）" onfocus="qLoad()" oninput="clearTimeout(qT);qT=setTimeout(doSearch,500)" style="width:100%;padding:10px;font-size:16px;border:2px solid #fed7aa;border-radius:10px;margin:6px 0;box-sizing:border-box">
     <div id="qRes"></div>
     <button class="hambtn" onclick="printList()">🖨️ この日の来店一覧を印刷（A4縦）</button>
     <div id="list"><div class="msg">読み込み中…</div></div>
@@ -1136,14 +1136,22 @@ function renderList2(){
       (v.pend?'<div class="pend">⏳ 送信待ち（自動で送ります）</div>':'')+'</div></div>').join('');
 }
 /* ---------- 検索（名前・内容・型番） ---------- */
-let qT = 0, qData = null;
+let qT = 0, qData = null, qBusy = null;
 const qn = s => norm(String(s||'').normalize('NFKC'));
 // 今までの全部のフェア（今のフェア＋フェア履歴）を読む
-async function qLoad(){
+// 読むのは1回だけ（打つたびに読み直さない）。読み込み中ならそれを待つ。失敗した分があれば覚えずに次また読む
+function qLoad(){
+  if (qBusy) return qBusy;
+  qBusy = qLoad2().finally(() => { qBusy = null; });
+  return qBusy;
+}
+async function qLoad2(){
+  if (!info) await loadInfo();
   const fs = sumFairs().filter(o => o.start && o.start <= TODAY);
   const key = fs.map(o => o.start+'_'+(o.end||'')).join(',');
-  if (qData && qData.key === key && Date.now() - qData.at < 60000) return qData;
-  const get = (a, d) => fetch(GAS+'?action='+a+'&date='+d).then(r=>r.json()).catch(()=>[]);
+  if (qData && qData.key === key && Date.now() - qData.at < 300000) return qData;
+  let ng = false;
+  const get = (a, d) => fetch(GAS+'?action='+a+'&date='+d).then(r=>r.json()).catch(()=>{ ng = true; return []; });
   const all = [], est = [];
   await Promise.all(fs.map(async fi => {
     const lb = fi.start.slice(0,4)+'年'+seasonOf(fi)+'フェア';
@@ -1153,7 +1161,7 @@ async function qLoad(){
     const upto = nx ? ymd(new Date(new Date(nx+'T00:00:00').getTime() - 864e5)) : TODAY;
     const [vs, gs, u] = await Promise.all([
       Promise.all(dates.map(d => get('fairList', d))), Promise.all(dates.map(d => get('fairGiftList', d))),
-      fetch(SHOHIN+'?action=fairUriage&pin=7860&start='+fi.start+'&end='+upto).then(r=>r.json()).catch(()=>null)]);
+      fetch(SHOHIN+'?action=fairUriage&pin=7860&start='+fi.start+'&end='+upto).then(r=>r.json()).catch(()=>{ ng = true; return null; })]);
     const fe = fi.end || fi.start, who = new Set();
     dates.forEach((d, k) => {
       (Array.isArray(vs[k]) ? vs[k] : []).forEach(v => all.push(Object.assign({}, v, {kind:'raiten', date:d, fair:lb})));
@@ -1165,12 +1173,14 @@ async function qLoad(){
   }));
   all.sort((p,q) => (q.date+(q.time||'')).localeCompare(p.date+(p.time||'')));
   est.sort((p,q) => String(q.made||q.date).localeCompare(String(p.made||p.date)));
-  return qData = { key, at: Date.now(), all, est };
+  const d = { key, at: Date.now(), all, est, ng };
+  if (!ng) qData = d;
+  return d;
 }
 async function doSearch(){
   const el = document.getElementById('qRes'), q = qn(document.getElementById('q').value);
   if (!q){ el.innerHTML = ''; return; }
-  el.innerHTML = '<div class="msg">さがしています…</div>';
+  if (!qData) el.innerHTML = '<div class="msg">⏳ 全部のフェアを読み込んでいます…（10秒ほど）</div>';
   const D = await qLoad();
   if (q !== qn(document.getElementById('q').value)) return;
   const hit = (...a) => a.some(x => qn(x).includes(q));
@@ -1184,9 +1194,10 @@ async function doSearch(){
   const eRow = x => '<div class="item"><div class="no" style="font-size:12px">'+(x.seiyaku?'🎉成約':'📝見積')+'</div><div class="b">' +
     '<div class="n">'+esc(x.cust)+' 様 <span class="s">'+esc(x.fair)+(x.after?'のあと':'')+' '+sumMd(x.made||x.date)+' '+(x.plan&&!x.seiyaku?'（プラン）':yen(x.total))+'</span></div>' +
     (x.goods||[]).map(g => '<div class="s">'+esc(g.k)+'　'+esc(g.n)+(g.c?'（'+esc(g.c)+'）':'')+(g.q>1?' ×'+g.q:'')+'</div>').join('') + '</div></div>';
-  el.innerHTML = (!V.length && !E.length) ? '<div class="msg">見つかりません</div>' :
+  el.innerHTML = (D.ng ? '<div class="msg" style="color:#dc2626">⚠ 一部読み込めませんでした（もう一度打つと読み直します）</div>' : '') +
+    ((!V.length && !E.length) ? '<div class="msg">見つかりません</div>' :
     (V.length ? '<p class="lbl">来店・配達 '+V.length+'件（タップで開く）</p>'+V.map(vRow).join('') : '') +
-    (E.length ? '<p class="lbl">見積 '+E.length+'件</p>'+E.map(eRow).join('') : '');
+    (E.length ? '<p class="lbl">見積 '+E.length+'件</p>'+E.map(eRow).join('') : ''));
 }
 async function openHit(kind, date, id){
   const f = sumFairs().find(o => o.start && o.start <= date && date <= (o.end||o.start));   // そのフェアに切りかえる
