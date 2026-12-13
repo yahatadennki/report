@@ -10,6 +10,8 @@ var GRAPH_LEDGER_CSV = 'https://docs.google.com/spreadsheets/d/1Pqb_DY3utvxKhTCI
 var GRAPH_JUCHU_URL = 'https://script.google.com/macros/s/AKfycbybHVTvastbYdcePLc-WxDZtChBKtpcEPF7IYqMX4UPVs1TbfKnIhvnhlIJGtIfK8Y/exec';
 var GRAPH_SKIP = ['在庫確認', '当日急ぎ', '片付け', '日報', '伝票', '準備', '予定あり', '予定有り', 'TEL】', '☎', '電話連絡', '連絡】', '見積り', '見積書', '発注', '入荷', '納期', '休', '会議', '打合せ', 'ミーティング', '朝礼', 'フェア準備', '口座', '買物'];
 
+var GRAPH_CSV_MEMO_ = null; // 1回の実行の中で台帳を何度も取りに行かない
+
 function graphYmd_(v) {
   if (v instanceof Date) return Utilities.formatDate(v, 'Asia/Tokyo', 'yyyy-MM-dd');
   var m = String(v || '').match(/(\d{4})[\/-](\d{1,2})[\/-](\d{1,2})/);
@@ -31,7 +33,7 @@ function dailyGraphData_(ymd, nippoVals) {
   var byD = {}; days.forEach(function(x) { byD[x.d] = x; });
 
   // 見積台帳
-  var csv = UrlFetchApp.fetch(GRAPH_LEDGER_CSV, { muteHttpExceptions: true }).getContentText();
+  var csv = GRAPH_CSV_MEMO_ || (GRAPH_CSV_MEMO_ = UrlFetchApp.fetch(GRAPH_LEDGER_CSV, { muteHttpExceptions: true }).getContentText());
   var rows = Utilities.parseCsv(csv).slice(1);
   var E = [], est = {};
   rows.forEach(function(r) {
@@ -183,4 +185,39 @@ function graphLink_(ymd) {
     try { SpreadsheetApp.getActiveSpreadsheet().getSheets()[0].appendRow(['グラフ作成エラー', new Date(), ymd, String(gErr)]); } catch (e) {}
     return '';
   }
+}
+
+// ===== 数字アプリ（suji.html）用：集計だけ返す（お客様名は返さない） =====
+// ?action=dash&pin=経営PIN&ym=YYYY-MM（今月は10分・過ぎた月は6時間とっておく）
+// PIN はこのファイル（公開リポジトリ）に書かない。ハッシュで照合する
+var DASH_PIN_HASH = '85226033824be1fe73a57b9a6465f62ad2a6ba43f651b10fb83a24bc9bea32ff';
+function dashPinOk_(p) {
+  var b = Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, String(p || ''), Utilities.Charset.UTF_8);
+  return b.map(function(x) { return ('0' + (x & 255).toString(16)).slice(-2); }).join('') === DASH_PIN_HASH;
+}
+function dashNippoVals_() {
+  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  var sheet = ss.getSheetByName('日報') || ss.getSheets()[0];
+  return sheet.getRange(2, 1, sheet.getLastRow() - 1, 21).getValues();
+}
+function dashUpto_(ym) {
+  var today = Utilities.formatDate(new Date(), 'Asia/Tokyo', 'yyyy-MM-dd');
+  if (ym === today.slice(0, 7)) return today;
+  var p = ym.split('-'), last = new Date(Number(p[0]), Number(p[1]), 0).getDate();
+  return ym + '-' + ('0' + last).slice(-2);
+}
+function dashMonth_(ym) {
+  var cache = CacheService.getScriptCache(), key = 'dash_' + ym;
+  var hit = cache.get(key); if (hit) return hit;
+  var upto = dashUpto_(ym);
+  var days = dailyGraphData_(upto, dashNippoVals_()).map(function(x) {
+    return [Number(x.d.slice(8)), Math.round(x.tak), Math.round(x.ito), Math.round(x.sei), Math.round(x.koji)];
+  });
+  var mk = {};
+  try { mk = 目標の達成状況(ym); } catch (e) { mk = {}; }
+  var out = JSON.stringify({ ym: ym, upto: upto, days: days, staff: (mk.staff || []).map(function(s) {
+    return { name: s.name, value: s.value, kouji: s.kouji, mikomi: s.mikomi, unit: s.unit, levels: s.levels, pct: s.pct, rank: s.rank, mark: s.mark, color: s.color, count: s.count };
+  }), at: Utilities.formatDate(new Date(), 'Asia/Tokyo', 'M/d HH:mm') });
+  try { cache.put(key, out, upto.slice(0, 7) === Utilities.formatDate(new Date(), 'Asia/Tokyo', 'yyyy-MM') ? 600 : 21600); } catch (e) {}
+  return out;
 }

@@ -247,6 +247,12 @@ function getProductMaster_() {
     });
     return ContentService.createTextOutput(JSON.stringify(ts, null, 2));
   }
+  // 数字アプリ（suji.html）：集計だけ。PINはハッシュで照合
+  if (e && e.parameter && e.parameter.action === 'dash') {
+    var _out = !dashPinOk_(e.parameter.pin) ? JSON.stringify({ error: 'pin' })
+      : dashMonth_(String(e.parameter.ym || '').slice(0, 7) || Utilities.formatDate(new Date(), 'Asia/Tokyo', 'yyyy-MM'));
+    return ContentService.createTextOutput(_out).setMimeType(ContentService.MimeType.JSON);
+  }
   // グラフページだけの試しPDF（送信なし）
   if (e && e.parameter && e.parameter.action === 'graphtest' && e.parameter.pin === '7860') {
     return ContentService.createTextOutput(graphTestPdf_(e.parameter.date));

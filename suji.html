@@ -1,0 +1,366 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>数字アプリ</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+  :root {
+    --bg: #f4f5f7; --card: #fff; --ink: #1d2433; --sub: #6b7385; --line: #e3e6ec;
+    --tak: #2f6fd6; --ito: #9b1c31; --sei: #e0393e; --koji: #2e9d57; --accent: #1d2433;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink);
+    font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Noto Sans JP", "Yu Gothic", sans-serif; }
+  .wrap { max-width: 760px; margin: 0 auto; padding: 14px 16px 40px; }
+  header { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 10px; }
+  header h1 { font-size: 18px; margin: 0; }
+  header a { font-size: 13px; color: var(--sub); text-decoration: none; }
+  .tabs { display: flex; background: #e4e7ed; border-radius: 10px; padding: 3px; margin-bottom: 12px; }
+  .tabs button { flex: 1; border: 0; background: none; padding: 8px; font-size: 15px; border-radius: 8px; color: var(--sub); font-weight: 600; }
+  .tabs button.on { background: var(--card); color: var(--ink); box-shadow: 0 1px 3px rgba(0,0,0,.1); }
+  .monthnav { display: flex; align-items: center; justify-content: center; gap: 14px; margin-bottom: 4px; }
+  .monthnav button { border: 1px solid var(--line); background: var(--card); width: 40px; height: 36px; border-radius: 8px; font-size: 18px; }
+  .monthnav button:disabled { opacity: .35; }
+  .monthnav b { font-size: 20px; min-width: 130px; text-align: center; }
+  .note { text-align: center; color: var(--sub); font-size: 12px; margin-bottom: 12px; min-height: 16px; }
+  .tiles { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; margin-bottom: 12px; }
+  @media (min-width: 600px) { .tiles { grid-template-columns: repeat(4, 1fr); } }
+  .tile { background: var(--card); border-radius: 12px; padding: 10px 12px; border-left: 5px solid var(--c); }
+  .tile .k { font-size: 12px; color: var(--sub); }
+  .tile .v { font-size: 22px; font-weight: 700; margin-top: 2px; font-variant-numeric: tabular-nums; }
+  .tile .v small { font-size: 12px; font-weight: 400; color: var(--sub); margin-left: 2px; }
+  .card { background: var(--card); border-radius: 12px; padding: 12px; margin-bottom: 12px; }
+  .card h2 { font-size: 15px; margin: 0 0 8px; }
+  .chartbox { position: relative; height: 260px; }
+  .legend { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 12px; color: var(--sub); margin-bottom: 6px; }
+  .legend i { display: inline-block; width: 12px; height: 10px; border-radius: 2px; margin-right: 4px; vertical-align: -1px; }
+  .legend i.ln { height: 3px; vertical-align: 3px; }
+  .goal { margin: 8px 0 12px; }
+  .goal .top { display: flex; justify-content: space-between; font-size: 14px; margin-bottom: 4px; }
+  .goal .top span { color: var(--sub); font-size: 12px; }
+  .bar { height: 12px; background: #edf0f4; border-radius: 6px; overflow: hidden; }
+  .bar div { height: 100%; border-radius: 6px; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; font-variant-numeric: tabular-nums; }
+  th, td { padding: 5px 6px; text-align: right; border-bottom: 1px solid var(--line); }
+  th:first-child, td:first-child { text-align: left; }
+  th { color: var(--sub); font-weight: 600; font-size: 12px; }
+  tr.sum td { font-weight: 700; border-top: 2px solid var(--ink); }
+  details summary { cursor: pointer; font-weight: 700; font-size: 15px; }
+  .err { background: #fff1f1; color: #b3261e; padding: 10px; border-radius: 10px; font-size: 14px; margin-bottom: 12px; display: none; }
+  .loading { opacity: .45; transition: opacity .2s; }
+  #pinGate { position: fixed; inset: 0; background: var(--bg); display: flex; align-items: center; justify-content: center; padding: 16px; z-index: 9; }
+  .pinbox { background: var(--card); border-radius: 14px; padding: 28px 24px; text-align: center; max-width: 320px; width: 100%; box-shadow: 0 6px 24px rgba(0,0,0,.12); }
+  .pinbox input { font-size: 24px; letter-spacing: 8px; text-align: center; width: 160px; padding: 8px; border: 1px solid var(--line); border-radius: 8px; margin: 12px 0; }
+  .pinbox button { display: block; width: 100%; padding: 10px; font-size: 16px; border: 0; border-radius: 8px; background: var(--accent); color: #fff; }
+  .pinbox p { margin: 0; color: var(--sub); font-size: 13px; }
+  #pinErr { color: #b3261e; min-height: 18px; margin-top: 8px; font-size: 13px; }
+</style>
+</head>
+<body>
+<div id="pinGate">
+  <div class="pinbox">
+    <div style="font-size:18px;font-weight:700">📊 数字アプリ</div>
+    <p style="margin-top:6px">経営のPINを入力してください</p>
+    <input id="pinIn" type="password" inputmode="numeric" maxlength="4" autocomplete="off">
+    <button id="pinBtn">ひらく</button>
+    <div id="pinErr"></div>
+  </div>
+</div>
+
+<div class="wrap" id="app" hidden>
+  <header>
+    <h1>📊 数字アプリ</h1>
+    <a href="keiei.html">← 経営ポータル</a>
+  </header>
+  <div class="tabs">
+    <button data-tab="month" class="on">月</button>
+    <button data-tab="trend">推移</button>
+  </div>
+  <div class="err" id="err"></div>
+
+  <section id="tab-month">
+    <div class="monthnav">
+      <button id="prev" aria-label="前の月">‹</button>
+      <b id="ymLabel"></b>
+      <button id="next" aria-label="次の月">›</button>
+    </div>
+    <div class="note" id="mNote"></div>
+    <div id="mBody">
+      <div class="tiles">
+        <div class="tile" style="--c:var(--tak)"><div class="k">見積 高山</div><div class="v" id="tTak">–</div></div>
+        <div class="tile" style="--c:var(--ito)"><div class="k">見積 伊藤</div><div class="v" id="tIto">–</div></div>
+        <div class="tile" style="--c:var(--sei)"><div class="k">成約</div><div class="v" id="tSei">–</div></div>
+        <div class="tile" style="--c:var(--koji)"><div class="k">工事</div><div class="v" id="tKoji">–</div></div>
+      </div>
+      <div class="card">
+        <h2>見積（千円）</h2>
+        <div class="legend"><span><i style="background:var(--tak)"></i>高山</span><span><i style="background:var(--ito)"></i>伊藤</span><span><i class="ln" style="background:var(--tak)"></i>高山 累計（右）</span><span><i class="ln" style="background:var(--ito)"></i>伊藤 累計（右）</span></div>
+        <div class="chartbox"><canvas id="cEst"></canvas></div>
+      </div>
+      <div class="card">
+        <h2>成約・工事（千円）</h2>
+        <div class="legend"><span><i style="background:var(--sei)"></i>成約</span><span><i style="background:var(--koji)"></i>工事</span><span><i class="ln" style="background:var(--sei)"></i>成約 累計（右）</span><span><i class="ln" style="background:var(--koji)"></i>工事 累計（右）</span></div>
+        <div class="chartbox"><canvas id="cSei"></canvas></div>
+      </div>
+      <div class="card" id="goalCard">
+        <h2>目標の進み具合</h2>
+        <div id="goals"></div>
+      </div>
+      <div class="card">
+        <details>
+          <summary>日ごとの数字</summary>
+          <table id="dayTbl" style="margin-top:8px"></table>
+        </details>
+      </div>
+    </div>
+  </section>
+
+  <section id="tab-trend" hidden>
+    <div class="note" id="tNote"></div>
+    <div class="card">
+      <h2>見積（月ごと・千円）</h2>
+      <div class="legend"><span><i style="background:var(--tak)"></i>高山</span><span><i style="background:var(--ito)"></i>伊藤</span></div>
+      <div class="chartbox"><canvas id="cTEst"></canvas></div>
+    </div>
+    <div class="card">
+      <h2>成約・工事（月ごと・千円）</h2>
+      <div class="legend"><span><i style="background:var(--sei)"></i>成約</span><span><i style="background:var(--koji)"></i>工事</span></div>
+      <div class="chartbox"><canvas id="cTSei"></canvas></div>
+    </div>
+    <div class="card"><table id="monTbl"></table></div>
+  </section>
+</div>
+
+<script>
+// 数字アプリ：業務日報GASの action=dash から集計だけを受け取って見せる（お客様名は来ない）
+// 数え方は実績・日報まとめのグラフと同じ（見積＝作った人・作った日／成約＝成約日→工事済→工事日／工事＝日報）
+var API = 'https://script.google.com/macros/s/AKfycbwDhQVpdoB_Dt92NXiCXHFHREWf8O1EVU8jY_YyHtPH8wg7pB4INrcf7bTnN0QN-TAL/exec';
+var KEY = 'yahataSujiPin_v1';
+var FIRST = '2026-02';
+var EST_FROM = '2026-05', SEI_FROM = '2026-08'; // 見積の台帳は5月から・成約の記録は8月から（それより前は「—」。実績と同じ）
+var pin = '';
+var cache = {};
+var charts = {};
+var $ = function (id) { return document.getElementById(id); };
+var fmt = function (n) { return Math.round(n).toLocaleString('ja-JP'); };
+
+function store(k, v) { try { if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (e) {} }
+function load(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
+
+function nowYm() {
+  var d = new Date(Date.now() + 9 * 3600e3);
+  return d.toISOString().slice(0, 7);
+}
+function addYm(ym, n) {
+  var y = +ym.slice(0, 4), m = +ym.slice(5) - 1 + n;
+  y += Math.floor(m / 12); m = ((m % 12) + 12) % 12;
+  return y + '-' + String(m + 1).padStart(2, '0');
+}
+function ymJa(ym) { return ym.slice(0, 4) + '年' + (+ym.slice(5)) + '月'; }
+
+function fetchMonth(ym, p) {
+  if (cache[ym]) return Promise.resolve(cache[ym]);
+  var ctl = new AbortController();
+  var t = setTimeout(function () { ctl.abort(); }, 90000);
+  return fetch(API + '?action=dash&pin=' + encodeURIComponent(p || pin) + '&ym=' + ym, { signal: ctl.signal })
+    .then(function (r) { return r.json(); })
+    .then(function (j) {
+      clearTimeout(t);
+      if (j.error === 'pin') throw new Error('pin');
+      if (ym !== nowYm()) cache[ym] = j;
+      return j;
+    });
+}
+
+// ---------- PIN ----------
+function tryPin(v) {
+  $('pinErr').textContent = '確かめています…';
+  $('pinBtn').disabled = true;
+  fetchMonth(nowYm(), v).then(function (j) {
+    pin = v; store(KEY, v);
+    $('pinGate').style.display = 'none';
+    $('app').hidden = false;
+    showMonth(nowYm(), j);
+  }).catch(function (e) {
+    store(KEY, null);
+    $('pinErr').textContent = e.message === 'pin' ? 'PINが違います' : 'つながりません。電波を確かめてもう一度';
+  }).finally(function () { $('pinBtn').disabled = false; });
+}
+$('pinBtn').onclick = function () { tryPin($('pinIn').value.trim()); };
+$('pinIn').addEventListener('keydown', function (e) { if (e.key === 'Enter') $('pinBtn').click(); });
+
+// ---------- グラフ ----------
+Chart.defaults.font.family = getComputedStyle(document.body).fontFamily;
+Chart.defaults.font.size = 11;
+Chart.defaults.color = '#6b7385';
+function css(v) { return getComputedStyle(document.documentElement).getPropertyValue(v).trim(); }
+function rightMax(base, peak) { var m = base; while (peak > m) m += 2000; return m; }
+
+function comboChart(id, labels, a, b, ca, cb, la, lb, base) {
+  var cum = function (arr) { var s = 0; return arr.map(function (v) { return v == null ? null : (s += v); }); };
+  var A = cum(a), B = cum(b);
+  var peak = Math.max.apply(null, A.concat(B).filter(function (x) { return x != null; }).concat([0]));
+  var cfg = {
+    data: {
+      labels: labels,
+      datasets: [
+        { type: 'line', label: la + ' 累計', data: A, borderColor: ca, backgroundColor: ca, yAxisID: 'y1', pointRadius: 0, borderWidth: 2, tension: 0, spanGaps: false },
+        { type: 'line', label: lb + ' 累計', data: B, borderColor: cb, backgroundColor: cb, yAxisID: 'y1', pointRadius: 0, borderWidth: 2, tension: 0, spanGaps: false },
+        { type: 'bar', label: la, data: a, backgroundColor: ca, yAxisID: 'y', borderRadius: 2 },
+        { type: 'bar', label: lb, data: b, backgroundColor: cb, yAxisID: 'y', borderRadius: 2 }
+      ]
+    },
+    options: {
+      maintainAspectRatio: false, animation: false,
+      interaction: { mode: 'index', intersect: false },
+      plugins: { legend: { display: false },
+        tooltip: { callbacks: { title: function (it) { return it[0].label + '日'; },
+          label: function (c) { return ' ' + c.dataset.label + '：' + (c.raw == null ? '–' : fmt(c.raw)); } } } },
+      scales: {
+        x: { grid: { display: false }, ticks: { autoSkip: false, maxRotation: 0, callback: function (v, i) { var d = i + 1; return d === 1 || d % 5 === 0 ? d : ''; } } },
+        y: { beginAtZero: true, grid: { color: '#eef0f4' }, ticks: { callback: function (v) { return fmt(v); } } },
+        y1: { position: 'right', min: 0, max: rightMax(base, peak), grid: { display: false }, ticks: { stepSize: 2000, callback: function (v) { return fmt(v); } } }
+      }
+    }
+  };
+  if (charts[id]) charts[id].destroy();
+  charts[id] = new Chart($(id), cfg);
+}
+
+function barChart(id, labels, a, b, ca, cb, la, lb) {
+  var cfg = {
+    type: 'bar',
+    data: { labels: labels, datasets: [
+      { label: la, data: a, backgroundColor: ca, borderRadius: 2 },
+      { label: lb, data: b, backgroundColor: cb, borderRadius: 2 } ] },
+    options: {
+      maintainAspectRatio: false, animation: false,
+      interaction: { mode: 'index', intersect: false },
+      plugins: { legend: { display: false },
+        tooltip: { callbacks: { label: function (c) { return ' ' + c.dataset.label + '：' + (c.raw == null ? '読み込み中' : fmt(c.raw)); } } } },
+      scales: { x: { grid: { display: false } }, y: { beginAtZero: true, grid: { color: '#eef0f4' }, ticks: { callback: function (v) { return fmt(v); } } } }
+    }
+  };
+  if (charts[id]) charts[id].destroy();
+  charts[id] = new Chart($(id), cfg);
+}
+
+// ---------- 月 ----------
+var curYm = nowYm();
+function setNav() {
+  $('ymLabel').textContent = ymJa(curYm);
+  $('prev').disabled = curYm <= FIRST;
+  $('next').disabled = curYm >= nowYm();
+}
+function openMonth(ym) {
+  curYm = ym; setNav();
+  $('err').style.display = 'none';
+  $('mBody').classList.add('loading');
+  $('mNote').textContent = '読み込み中…（はじめての月は10秒ほど）';
+  fetchMonth(ym).then(function (j) { if (curYm === ym) showMonth(ym, j); })
+    .catch(function (e) { if (curYm === ym) showErr(e); });
+}
+function showErr(e) {
+  $('mBody').classList.remove('loading');
+  $('mNote').textContent = '';
+  $('err').textContent = e.message === 'pin' ? 'PINが変わりました。開き直してください' : '読み込めませんでした。少し待ってもう一度ひらいてください';
+  $('err').style.display = 'block';
+  if (e.message === 'pin') { store(KEY, null); }
+}
+function showMonth(ym, j) {
+  curYm = ym; setNav();
+  $('mBody').classList.remove('loading');
+  var cnt = j.days.length;
+  var col = function (k) { var a = []; for (var i = 0; i < 31; i++) a.push(i < cnt ? j.days[i][k] : null); return a; };
+  var tot = [0, 0, 0, 0, 0]; j.days.forEach(function (r) { for (var k = 1; k < 5; k++) tot[k] += r[k]; });
+  var en = ym < EST_FROM, sn = ym < SEI_FROM;
+  $('tTak').innerHTML = en ? '—' : fmt(tot[1]) + '<small>千円</small>';
+  $('tIto').innerHTML = en ? '—' : fmt(tot[2]) + '<small>千円</small>';
+  $('tSei').innerHTML = sn ? '—' : fmt(tot[3]) + '<small>千円</small>';
+  $('tKoji').innerHTML = fmt(tot[4]) + '<small>千円</small>';
+  $('mNote').textContent = (+j.upto.slice(5, 7)) + '/' + (+j.upto.slice(8)) + 'まで ・ ' + j.at + ' 時点' + (sn ? '（' + (en ? '見積は5月から・' : '') + '成約は8月から記録）' : '');
+  var labels = []; for (var i = 1; i <= 31; i++) labels.push(String(i));
+  comboChart('cEst', labels, col(1), col(2), css('--tak'), css('--ito'), '高山', '伊藤', 12000);
+  comboChart('cSei', labels, col(3), col(4), css('--sei'), css('--koji'), '成約', '工事', 8000);
+
+  // 目標
+  var g = (j.staff || []).map(function (s) {
+    var lv = s.levels || [], top = lv[lv.length - 1] || 1;
+    var next = lv.filter(function (x) { return x > s.value; })[0];
+    var w = Math.min(100, s.value / top * 100);
+    return '<div class="goal"><div class="top"><b>' + s.mark + ' ' + s.name + '</b><span>' + fmt(s.value) + ' / ' +
+      lv.map(fmt).join('・') + (s.unit || '') + (next ? '（あと' + fmt(next - s.value) + '）' : '（達成）') + '</span></div>' +
+      '<div class="bar"><div style="width:' + w + '%;background:' + (s.color || '#2e9d57') + '"></div></div></div>';
+  }).join('');
+  $('goals').innerHTML = g || '<p style="color:var(--sub);font-size:13px;margin:0">この月の目標データはありません</p>';
+
+  // 日ごとの表
+  var h = '<tr><th>日</th><th>見積 高山</th><th>見積 伊藤</th><th>成約</th><th>工事</th></tr>';
+  j.days.forEach(function (r) {
+    if (!(r[1] || r[2] || r[3] || r[4])) return;
+    h += '<tr><td>' + r[0] + '日</td><td>' + fmt(r[1]) + '</td><td>' + fmt(r[2]) + '</td><td>' + fmt(r[3]) + '</td><td>' + fmt(r[4]) + '</td></tr>';
+  });
+  h += '<tr class="sum"><td>合計</td><td>' + fmt(tot[1]) + '</td><td>' + fmt(tot[2]) + '</td><td>' + fmt(tot[3]) + '</td><td>' + fmt(tot[4]) + '</td></tr>';
+  $('dayTbl').innerHTML = h;
+}
+$('prev').onclick = function () { if (curYm > FIRST) openMonth(addYm(curYm, -1)); };
+$('next').onclick = function () { if (curYm < nowYm()) openMonth(addYm(curYm, 1)); };
+
+// ---------- 推移（月ごとに取りに行く。3つずつ並べて） ----------
+var trendStarted = false;
+function months() { var a = [], m = FIRST; while (m <= nowYm()) { a.push(m); m = addYm(m, 1); } return a; }
+function renderTrend(ms, res) {
+  var labels = ms.map(function (m) { return (+m.slice(5)) + '月'; });
+  var NA = -1;
+  var pick = function (k) { return ms.map(function (m) { if ((k < 3 && m < EST_FROM) || (k === 3 && m < SEI_FROM)) return NA; var j = res[m]; if (!j) return null; return j.days.reduce(function (s, r) { return s + r[k]; }, 0); }); };
+  var bar = function (arr) { return arr.map(function (x) { return x === NA ? null : x; }); };
+  var a = pick(1), b = pick(2), c = pick(3), d = pick(4);
+  barChart('cTEst', labels, bar(a), bar(b), css('--tak'), css('--ito'), '高山', '伊藤');
+  barChart('cTSei', labels, bar(c), bar(d), css('--sei'), css('--koji'), '成約', '工事');
+  var h = '<tr><th>月</th><th>見積 高山</th><th>見積 伊藤</th><th>成約</th><th>工事</th></tr>';
+  var v = function (x) { return x === NA ? '—' : x == null ? '…' : fmt(x); };
+  ms.forEach(function (m, i) { h += '<tr><td>' + ymJa(m).slice(5) + '</td><td>' + v(a[i]) + '</td><td>' + v(b[i]) + '</td><td>' + v(c[i]) + '</td><td>' + v(d[i]) + '</td></tr>'; });
+  $('monTbl').innerHTML = h;
+  var done = ms.filter(function (m) { return res[m]; }).length;
+  $('tNote').textContent = done < ms.length ? '読み込み中… ' + done + ' / ' + ms.length + 'か月' : '2月から今月まで（今月は今日まで）';
+}
+function startTrend() {
+  if (trendStarted) return; trendStarted = true;
+  var ms = months(), res = {}, q = ms.slice().reverse(), failed = 0;
+  renderTrend(ms, res);
+  function worker() {
+    var m = q.shift(); if (!m) return Promise.resolve();
+    return fetchMonth(m).then(function (j) { res[m] = j; renderTrend(ms, res); })
+      .catch(function () { failed++; }).then(worker);
+  }
+  Promise.all([worker(), worker(), worker()]).then(function () {
+    if (failed) { $('tNote').textContent = failed + 'か月分 読み込めませんでした。開き直すと続きから読みます'; trendStarted = false; }
+  });
+}
+
+document.querySelectorAll('.tabs button').forEach(function (b) {
+  b.onclick = function () {
+    document.querySelectorAll('.tabs button').forEach(function (x) { x.classList.toggle('on', x === b); });
+    $('tab-month').hidden = b.dataset.tab !== 'month';
+    $('tab-trend').hidden = b.dataset.tab !== 'trend';
+    if (b.dataset.tab === 'trend') startTrend();
+  };
+});
+
+// 前に入れたPINがあればそのまま
+var saved = load(KEY);
+if (saved) {
+  pin = saved;
+  $('pinGate').style.display = 'none';
+  $('app').hidden = false;
+  openMonth(curYm);
+} else {
+  setNav();
+  $('pinIn').focus();
+}
+</script>
+</body>
+</html>
