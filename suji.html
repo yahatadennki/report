@@ -58,6 +58,23 @@
   .sub { font-size: 12px; color: var(--sub); margin: 10px 0 2px; font-weight: 600; }
   .tblwrap { overflow-x: auto; }
   .empty { color: var(--sub); font-size: 13px; margin: 0; }
+  .top { background: var(--card); border-radius: 14px; padding: 14px; margin-bottom: 12px; border: 2px solid var(--st, #d0d5de); }
+  .top .lbl { font-size: 13px; color: var(--sub); }
+  .top .uri { font-size: 30px; font-weight: 800; font-variant-numeric: tabular-nums; }
+  .top .uri small { font-size: 14px; font-weight: 400; color: var(--sub); }
+  .chip { display: inline-block; padding: 3px 10px; border-radius: 99px; color: #fff; font-weight: 700; font-size: 14px; vertical-align: 6px; margin-left: 6px; }
+  .pbar { position: relative; height: 16px; background: #edf0f4; border-radius: 8px; margin: 8px 0 4px; }
+  .pbar .fill { height: 100%; border-radius: 8px; max-width: 100%; }
+  .pbar .pace { position: absolute; top: -4px; bottom: -4px; width: 2px; background: var(--ink); }
+  .top .row { display: flex; justify-content: space-between; font-size: 13px; color: var(--sub); gap: 8px; flex-wrap: wrap; }
+  .top .two { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--line); }
+  .top .two b { display: block; font-size: 22px; font-variant-numeric: tabular-nums; }
+  .top .two span { font-size: 13px; color: var(--sub); }
+  .goalset { display: flex; gap: 6px; align-items: center; margin-top: 8px; font-size: 13px; }
+  .goalset[hidden] { display: none; }
+  .goalset input { width: 110px; font-size: 16px; padding: 6px; border: 1px solid var(--line); border-radius: 8px; text-align: right; }
+  .goalset button, .linkbtn { border: 1px solid var(--line); background: #fff; border-radius: 8px; padding: 6px 10px; font-size: 13px; }
+  .linkbtn { border: 0; background: none; color: var(--sub); text-decoration: underline; padding: 0; }
   details summary { cursor: pointer; font-weight: 700; font-size: 15px; }
   .err { background: #fff1f1; color: #b3261e; padding: 10px; border-radius: 10px; font-size: 14px; margin-bottom: 12px; display: none; }
   .loading { opacity: .45; transition: opacity .2s; }
@@ -99,6 +116,7 @@
     </div>
     <div class="note" id="mNote"></div>
     <div id="mBody">
+      <div class="top" id="topCard"></div>
       <div class="tiles">
         <div class="tile" style="--c:var(--tak)"><div class="k">見積 高山</div><div class="v" id="tTak">–</div></div>
         <div class="tile" style="--c:var(--ito)"><div class="k">見積 伊藤</div><div class="v" id="tIto">–</div></div>
@@ -323,6 +341,7 @@ function showMonth(ym, j) {
   });
   h += '<tr class="sum"><td>合計</td><td>' + fmt(tot[1]) + '</td><td>' + fmt(tot[2]) + '</td><td>' + fmt(tot[3]) + '</td><td>' + fmt(tot[4]) + '</td></tr>';
   $('dayTbl').innerHTML = h;
+  renderTop(ym, j);
   renderExtra(j.extra);
 }
 // ---------- ほかのデータ ----------
@@ -413,6 +432,61 @@ function renderExtra(x) {
     $('xFair').innerHTML = '<div class="big"><div>来店<b>' + fmt(fa.n) + '</b></div><div>パナカード<b>' + fa.card + '</b></div></div>' +
       '<div class="sub">日ごと</div>' + hbars(days, '#d9822b', '人') + '<div class="sub">区域ごと</div>' + hbars(ku, '#c9a227', '人');
   }
+}
+// ---------- 1番上：売上と目標・高山の見積・服部の工事 ----------
+var lastJ = null;
+function renderTop(ym, j) {
+  lastJ = j;
+  var u = (j.extra && j.extra.uriage) || null, goal = j.goal || 0, uri = u ? u.sen : 0;
+  var now = nowYm(), cur = ym === now;
+  var dim = new Date(+ym.slice(0, 4), +ym.slice(5), 0).getDate();
+  var day = cur ? +j.upto.slice(8) : dim;
+  var h = '<div class="lbl">' + (+ym.slice(5)) + '月の売上（工事・配達した見積の合計）</div>';
+  var st = '#d0d5de';
+  if (!u) h += '<div class="uri">–</div>';
+  else {
+    var chip = '';
+    if (goal) {
+      var paceAmt = goal * day / dim, ratio = uri / goal;
+      if (cur) {
+        var r = uri / paceAmt;
+        st = r >= 1 ? '#2e9d57' : r >= 0.9 ? '#e0a020' : '#e0393e';
+        chip = '<span class="chip" style="background:' + st + '">' + (r >= 1 ? '十分' : r >= 0.9 ? '少し遅れ' : '遅れ') + '</span>';
+      } else {
+        st = ratio >= 1 ? '#2e9d57' : '#e0393e';
+        chip = '<span class="chip" style="background:' + st + '">' + (ratio >= 1 ? '達成' : '未達') + '</span>';
+      }
+    }
+    h += '<div class="uri">' + fmt(uri) + '<small>千円</small>' + (goal ? '<small> / 目標 ' + fmt(goal) + '千円</small>' : '') + chip + '</div>';
+    if (goal) {
+      h += '<div class="pbar"><div class="fill" style="width:' + Math.min(100, uri / goal * 100) + '%;background:' + st + '"></div>' +
+        (cur ? '<div class="pace" style="left:' + (day / dim * 100) + '%"></div>' : '') + '</div>';
+      var rest = Math.max(0, goal - uri), left = dim - day;
+      h += '<div class="row"><span>達成 ' + Math.round(uri / goal * 100) + '%</span>' +
+        (cur ? '<span>今日までの目安 ' + fmt(paceAmt) + '千円（' + (uri >= paceAmt ? '+' : '') + fmt(uri - paceAmt) + '）</span>' : '') + '</div>';
+      if (cur) h += '<div class="row" style="margin-top:2px"><span>' + (rest ? 'あと ' + fmt(rest) + '千円・残り' + left + '日' + (left ? '（1日 ' + fmt(rest / left) + '千円）' : '') : '目標に届きました') + '</span><span>' + u.n + '件</span></div>';
+      h += '<div style="margin-top:6px"><button class="linkbtn" id="goalEdit">目標を変える</button></div>';
+    } else h += '<div class="row"><span>' + u.n + '件</span></div>';
+    h += '<div class="goalset" id="goalBox"' + (goal ? ' hidden' : '') + '><span>店の目標</span><input id="goalIn" type="number" inputmode="numeric" placeholder="千円" value="' + (goal || '') + '"><span>千円</span><button id="goalSave">保存</button></div>';
+  }
+  // 高山の見積・服部の工事
+  var t = [0, 0, 0]; j.days.forEach(function (r) { t[1] += r[1]; t[2] += r[2]; });
+  var est = t[1] + t[2];
+  var hat = (j.staff || []).filter(function (s) { return s.name === '服部'; })[0];
+  var hv = hat ? hat.value : 0;
+  h += '<div class="two"><div><span>高山の見積</span><b>' + fmt(t[1]) + '<small style="font-size:12px;font-weight:400;color:var(--sub)">千円</small></b><span>見積全体の ' + (est ? Math.round(t[1] / est * 100) + '%' : '–') + '</span></div>' +
+    '<div><span>服部の工事</span><b>' + fmt(hv) + '<small style="font-size:12px;font-weight:400;color:var(--sub)">千円</small></b><span>売上の ' + (uri ? Math.round(hv / uri * 100) + '%' : '–') + '（2人工事は半分）</span></div></div>';
+  $('topCard').style.setProperty('--st', st);
+  $('topCard').innerHTML = h;
+  if ($('goalEdit')) $('goalEdit').onclick = function () { $('goalBox').hidden = false; $('goalIn').focus(); };
+  if ($('goalSave')) $('goalSave').onclick = function () {
+    var v = Math.round(Number($('goalIn').value));
+    if (!(v > 0)) { $('goalIn').focus(); return; }
+    $('goalSave').disabled = true; $('goalSave').textContent = '保存中…';
+    fetch(API + '?action=dash&pin=' + encodeURIComponent(pin) + '&ym=' + ym + '&goal=' + v).then(function (r) { return r.json(); })
+      .then(function (nj) { Object.keys(cache).forEach(function (k) { delete cache[k]; }); if (curYm === ym) renderTop(ym, nj); })
+      .catch(function () { $('goalSave').disabled = false; $('goalSave').textContent = '保存できません。もう一度'; });
+  };
 }
 $('prev').onclick = function () { if (curYm > FIRST) openMonth(addYm(curYm, -1)); };
 $('next').onclick = function () { if (curYm < nowYm()) openMonth(addYm(curYm, 1)); };

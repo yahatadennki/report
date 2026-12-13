@@ -254,7 +254,11 @@ function getProductMaster_() {
   // 数字アプリ（suji.html）：集計だけ。PINはハッシュで照合
   if (e && e.parameter && e.parameter.action === 'dash') {
     var _out = !dashPinOk_(e.parameter.pin) ? JSON.stringify({ error: 'pin' })
-      : dashMonth_(String(e.parameter.ym || '').slice(0, 7) || Utilities.formatDate(new Date(), 'Asia/Tokyo', 'yyyy-MM'));
+      : (function() {
+          var ym = String(e.parameter.ym || '').slice(0, 7) || Utilities.formatDate(new Date(), 'Asia/Tokyo', 'yyyy-MM');
+          if (e.parameter.goal) dashGoalSet_(ym, e.parameter.goal);
+          var o = JSON.parse(dashMonth_(ym)); o.goal = dashGoalGet_(ym); return JSON.stringify(o);
+        })();
     return ContentService.createTextOutput(_out).setMimeType(ContentService.MimeType.JSON);
   }
   // グラフページだけの試しPDF（送信なし）

@@ -218,7 +218,7 @@ function dashUpto_(ym) {
   return ym + '-' + ('0' + last).slice(-2);
 }
 function dashMonth_(ym) {
-  var cache = CacheService.getScriptCache(), key = 'dash6_' + ym;
+  var cache = CacheService.getScriptCache(), key = 'dash7_' + ym;
   var hit = cache.get(key); if (hit) return hit;
   var upto = dashUpto_(ym);
   var nv = dashNippoVals_();
@@ -285,6 +285,16 @@ function dashExtra_(ym, nippoVals) {
   } catch (e) { out.juchuErr = String(e); }
   // エアコン（見積台数＝その月に作った見積・作り直しは1件／成約台数＝その月に成約。成約は8月から）
   try { out.air = dashAir_(ym); } catch (e) { out.airErr = String(e); }
+  // 売上＝その月に工事・配達した見積の合計（工事済→工事日。その場販売は販売日）。今日より先の工事日は入れない
+  try {
+    var upto = dashUpto_(ym), u = 0, un = 0;
+    (GRAPH_E_MEMO_ || []).forEach(function(x) {
+      if (x.old) return;
+      var d = x.sumi || x.koji || (x.sokubai ? x.seiyaku : '');
+      if (d && d.slice(0, 7) === ym && d <= upto) { u += x.total; un++; }
+    });
+    out.uriage = { sen: Math.round(u / 1000), n: un };
+  } catch (e) { out.uriageErr = String(e); }
   // フェア来店記録（来店日・区域・内容・クレジット・現金・パナカード入会・予定担当）
   try {
     var fv = SpreadsheetApp.openById(DASH_FAIR_SS).getSheetByName('フェア来店記録').getDataRange().getValues().slice(1);
@@ -344,8 +354,20 @@ function deleteDupNippo_(run) {
       var now = new Date();
       del.forEach(function(d) { bk.appendRow([now, d.row, d.keep].concat(sh.getRange(d.row, 1, 1, w).getValues()[0])); });
       del.slice().sort(function(a, b) { return b.row - a.row; }).forEach(function(d) { sh.deleteRow(d.row); });
-      try { var c = CacheService.getScriptCache(); c.removeAll(del.map(function(d) { return 'dash6_' + d.label.slice(0, 7); })); } catch (e) {}
+      try { var c = CacheService.getScriptCache(); c.removeAll(del.map(function(d) { return 'dash7_' + d.label.slice(0, 7); })); } catch (e) {}
     }
     return JSON.stringify({ run: !!run, count: del.length, rows: del }, null, 1);
   } finally { lock.releaseLock(); }
+}
+
+// 店の売上目標（千円）。月ごとに保存し、入っていない月は最後に入れた値を使う
+function dashGoalGet_(ym) {
+  var p = PropertiesService.getScriptProperties();
+  return Number(p.getProperty('DASH_GOAL_' + ym) || p.getProperty('DASH_GOAL_DEFAULT') || 0);
+}
+function dashGoalSet_(ym, v) {
+  v = Math.round(Number(v) || 0); if (!(v > 0)) return 0;
+  var p = PropertiesService.getScriptProperties();
+  p.setProperty('DASH_GOAL_' + ym, String(v)); p.setProperty('DASH_GOAL_DEFAULT', String(v));
+  return v;
 }
