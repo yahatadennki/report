@@ -44,10 +44,20 @@
   .bar { height: 12px; background: #edf0f4; border-radius: 6px; overflow: hidden; }
   .bar div { height: 100%; border-radius: 6px; }
   table { width: 100%; border-collapse: collapse; font-size: 13px; font-variant-numeric: tabular-nums; }
-  th, td { padding: 5px 6px; text-align: right; border-bottom: 1px solid var(--line); }
+  th, td { white-space: nowrap; padding: 5px 6px; text-align: right; border-bottom: 1px solid var(--line); }
   th:first-child, td:first-child { text-align: left; }
   th { color: var(--sub); font-weight: 600; font-size: 12px; }
   tr.sum td { font-weight: 700; border-top: 2px solid var(--ink); }
+  .hb { display: grid; grid-template-columns: 4.5em 1fr 3.6em; align-items: center; gap: 6px; font-size: 13px; margin: 4px 0; }
+  .hb .t { height: 14px; background: #edf0f4; border-radius: 4px; overflow: hidden; }
+  .hb .t div { height: 100%; border-radius: 4px; }
+  .hb .n { text-align: right; font-variant-numeric: tabular-nums; }
+  .big { display: flex; gap: 18px; flex-wrap: wrap; margin-bottom: 8px; }
+  .big div { font-size: 12px; color: var(--sub); }
+  .big b { display: block; font-size: 22px; color: var(--ink); font-variant-numeric: tabular-nums; }
+  .sub { font-size: 12px; color: var(--sub); margin: 10px 0 2px; font-weight: 600; }
+  .tblwrap { overflow-x: auto; }
+  .empty { color: var(--sub); font-size: 13px; margin: 0; }
   details summary { cursor: pointer; font-weight: 700; font-size: 15px; }
   .err { background: #fff1f1; color: #b3261e; padding: 10px; border-radius: 10px; font-size: 14px; margin-bottom: 12px; display: none; }
   .loading { opacity: .45; transition: opacity .2s; }
@@ -109,6 +119,10 @@
         <h2>目標の進み具合</h2>
         <div id="goals"></div>
       </div>
+      <div class="card"><h2>📋 業務日報（件数）</h2><div id="xGyomu"></div></div>
+      <div class="card"><h2>🌻 ひまわり</h2><div id="xHima"></div></div>
+      <div class="card"><h2>☎ 受注日報</h2><div id="xJuchu"></div></div>
+      <div class="card" id="fairCard"><h2>🎪 フェア来店</h2><div id="xFair"></div></div>
       <div class="card">
         <details>
           <summary>日ごとの数字</summary>
@@ -130,7 +144,8 @@
       <div class="legend"><span><i style="background:var(--sei)"></i>成約</span><span><i style="background:var(--koji)"></i>工事</span></div>
       <div class="chartbox"><canvas id="cTSei"></canvas></div>
     </div>
-    <div class="card"><table id="monTbl"></table></div>
+    <div class="card"><h2>お金の数字（千円）</h2><table id="monTbl"></table></div>
+    <div class="card"><h2>動きの数字（件）</h2><div class="tblwrap"><table id="actTbl"></table></div></div>
   </section>
 </div>
 
@@ -305,6 +320,64 @@ function showMonth(ym, j) {
   });
   h += '<tr class="sum"><td>合計</td><td>' + fmt(tot[1]) + '</td><td>' + fmt(tot[2]) + '</td><td>' + fmt(tot[3]) + '</td><td>' + fmt(tot[4]) + '</td></tr>';
   $('dayTbl').innerHTML = h;
+  renderExtra(j.extra);
+}
+// ---------- ほかのデータ ----------
+function esc(t) { return String(t).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+function hbars(obj, color, unit) {
+  var ks = Object.keys(obj).sort(function (a, b) { return obj[b] - obj[a]; });
+  var mx = Math.max.apply(null, ks.map(function (k) { return obj[k]; }).concat([1]));
+  return ks.map(function (k) {
+    return '<div class="hb"><span>' + esc(k) + '</span><div class="t"><div style="width:' + (obj[k] / mx * 100) + '%;background:' + color + '"></div></div><span class="n">' + fmt(obj[k]) + (unit || '') + '</span></div>';
+  }).join('');
+}
+var KINDS = ['工事', '配達', '点検', '現調', 'お困りごと対応', '集金', 'その他'];
+function renderExtra(x) {
+  x = x || {};
+  // 業務日報
+  var g = x.gyomu || {}, names = Object.keys(g).sort(function (a, b) { return g[b].n - g[a].n; });
+  if (!names.length) $('xGyomu').innerHTML = '<p class="empty">' + (x.gyomuErr ? '読めませんでした' : 'この月の日報はありません') + '</p>';
+  else {
+    var others = {}; names.forEach(function (n) { Object.keys(g[n].kind).forEach(function (k) { if (KINDS.indexOf(k) < 0) others[k] = 1; }); });
+    var cols = KINDS.concat(Object.keys(others));
+    cols = cols.filter(function (k) { return names.some(function (n) { return g[n].kind[k]; }); });
+    var h = '<div class="tblwrap"><table><tr><th>人</th><th>件数</th><th>出た日</th>' + cols.map(function (k) { return '<th>' + esc(k.replace('お困りごと対応', 'お困り')) + '</th>'; }).join('') + '<th>金額<br>千円</th><th>写真<br>なし工事</th></tr>';
+    names.forEach(function (n) {
+      var p = g[n];
+      h += '<tr><td>' + esc(n) + '</td><td>' + p.n + '</td><td>' + p.days + '</td>' + cols.map(function (k) { return '<td>' + (p.kind[k] || '') + '</td>'; }).join('') +
+        '<td>' + fmt(p.sen) + '</td><td' + (p.noPhoto ? ' style="color:#b3261e;font-weight:700"' : '') + '>' + (p.noPhoto || '') + '</td></tr>';
+    });
+    $('xGyomu').innerHTML = h + '</table></div>' + (g['高山'] ? '' : '<p class="empty" style="margin-top:6px">高山は日報が無い月はここに出ません（工事の数字はカレンダーで数えています）</p>');
+  }
+  // ひまわり
+  var hm = (x.himawari || {}).staff || {}, hn = Object.keys(hm);
+  if (!hn.length) $('xHima').innerHTML = '<p class="empty">' + (x.himawariErr ? '読めませんでした' : 'この月の日報はありません') + '</p>';
+  else {
+    var tv = 0, tt = 0, tp = 0; hn.forEach(function (n) { tv += hm[n].visits; tt += hm[n].tels; tp += hm[n].posts; });
+    var h2 = '<div class="big"><div>面談<b>' + fmt(tv) + '</b></div><div>TEL<b>' + fmt(tt) + '</b></div><div>ポスティング<b>' + fmt(tp) + '</b></div></div>';
+    h2 += '<table><tr><th>人</th><th>出た日</th><th>面談</th><th>1日あたり</th><th>TEL</th><th>ポスティング</th></tr>';
+    hn.sort(function (a, b) { return hm[b].visits - hm[a].visits; }).forEach(function (n) {
+      var p = hm[n]; h2 += '<tr><td>' + esc(n) + '</td><td>' + p.days + '</td><td>' + p.visits + '</td><td>' + (p.days ? (p.visits / p.days).toFixed(1) : '–') + '</td><td>' + p.tels + '</td><td>' + p.posts + '</td></tr>';
+    });
+    $('xHima').innerHTML = h2 + '</table>';
+  }
+  // 受注日報
+  var j = x.juchu;
+  if (!j || !j.n) $('xJuchu').innerHTML = '<p class="empty">' + (x.juchuErr ? '読めませんでした' : 'この月の受注はありません') + '</p>';
+  else {
+    var sh = j.shurui || {};
+    $('xJuchu').innerHTML = '<div class="big"><div>受注<b>' + fmt(j.n) + '</b></div>' + Object.keys(sh).sort(function (a, b) { return sh[b] - sh[a]; }).map(function (k) { return '<div>' + esc(k) + '<b>' + sh[k] + '</b></div>'; }).join('') + '</div>' +
+      '<div class="sub">受けた人</div>' + hbars(j.tanto || {}, '#5b6b8c', '件');
+  }
+  // フェア
+  var fa = x.fair;
+  $('fairCard').hidden = !(fa && fa.n);
+  if (fa && fa.n) {
+    var days = {}; Object.keys(fa.byDay).forEach(function (d) { days[(+curYm.slice(5)) + '/' + d] = fa.byDay[d]; });
+    var ku = {}; Object.keys(fa.ku).forEach(function (k) { ku[(/^\d$/.test(k) ? k + '区' : k)] = fa.ku[k]; });
+    $('xFair').innerHTML = '<div class="big"><div>来店<b>' + fmt(fa.n) + '</b></div><div>パナカード<b>' + fa.card + '</b></div></div>' +
+      '<div class="sub">日ごと</div>' + hbars(days, '#d9822b', '人') + '<div class="sub">区域ごと</div>' + hbars(ku, '#c9a227', '人');
+  }
 }
 $('prev').onclick = function () { if (curYm > FIRST) openMonth(addYm(curYm, -1)); };
 $('next').onclick = function () { if (curYm < nowYm()) openMonth(addYm(curYm, 1)); };
@@ -324,6 +397,17 @@ function renderTrend(ms, res) {
   var v = function (x) { return x === NA ? '—' : x == null ? '…' : fmt(x); };
   ms.forEach(function (m, i) { h += '<tr><td>' + ymJa(m).slice(5) + '</td><td>' + v(a[i]) + '</td><td>' + v(b[i]) + '</td><td>' + v(c[i]) + '</td><td>' + v(d[i]) + '</td></tr>'; });
   $('monTbl').innerHTML = h;
+  var sum = function (o, f) { return Object.keys(o || {}).reduce(function (s, k) { return s + f(o[k]); }, 0); };
+  var ah = '<tr><th>月</th><th>日報</th><th>工事</th><th>配達</th><th>ひまわり<br>面談</th><th>受注</th><th>フェア<br>来店</th></tr>';
+  ms.forEach(function (m) {
+    var x = res[m] && res[m].extra;
+    if (!x) { ah += '<tr><td>' + (+m.slice(5)) + '月</td><td colspan="6" style="text-align:center;color:var(--sub)">…</td></tr>'; return; }
+    var g = x.gyomu || {};
+    ah += '<tr><td>' + (+m.slice(5)) + '月</td><td>' + fmt(sum(g, function (p) { return p.n; })) + '</td><td>' + fmt(sum(g, function (p) { return p.kind['工事'] || 0; })) +
+      '</td><td>' + fmt(sum(g, function (p) { return p.kind['配達'] || 0; })) + '</td><td>' + fmt(sum((x.himawari || {}).staff, function (p) { return p.visits; })) +
+      '</td><td>' + fmt((x.juchu || {}).n || 0) + '</td><td>' + ((x.fair || {}).n ? fmt(x.fair.n) : '') + '</td></tr>';
+  });
+  $('actTbl').innerHTML = ah;
   var done = ms.filter(function (m) { return res[m]; }).length;
   $('tNote').textContent = done < ms.length ? '読み込み中… ' + done + ' / ' + ms.length + 'か月' : '2月から今月まで（今月は今日まで）';
 }

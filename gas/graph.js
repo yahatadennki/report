@@ -210,14 +210,79 @@ function dashMonth_(ym) {
   var cache = CacheService.getScriptCache(), key = 'dash_' + ym;
   var hit = cache.get(key); if (hit) return hit;
   var upto = dashUpto_(ym);
-  var days = dailyGraphData_(upto, dashNippoVals_()).map(function(x) {
+  var nv = dashNippoVals_();
+  var days = dailyGraphData_(upto, nv).map(function(x) {
     return [Number(x.d.slice(8)), Math.round(x.tak), Math.round(x.ito), Math.round(x.sei), Math.round(x.koji)];
   });
+  var extra = {};
+  try { extra = dashExtra_(ym, nv); } catch (e) { extra = { err: String(e) }; }
   var mk = {};
   try { mk = 目標の達成状況(ym); } catch (e) { mk = {}; }
   var out = JSON.stringify({ ym: ym, upto: upto, days: days, staff: (mk.staff || []).map(function(s) {
     return { name: s.name, value: s.value, kouji: s.kouji, mikomi: s.mikomi, unit: s.unit, levels: s.levels, pct: s.pct, rank: s.rank, mark: s.mark, color: s.color, count: s.count };
-  }), at: Utilities.formatDate(new Date(), 'Asia/Tokyo', 'M/d HH:mm') });
+  }), extra: extra, at: Utilities.formatDate(new Date(), 'Asia/Tokyo', 'M/d HH:mm') });
   try { cache.put(key, out, upto.slice(0, 7) === Utilities.formatDate(new Date(), 'Asia/Tokyo', 'yyyy-MM') ? 600 : 21600); } catch (e) {}
+  return out;
+}
+
+// ===== 数字アプリ：ほかのデータ（業務日報の件数・ひまわり・受注日報・フェア来店）。名前・電話は返さない =====
+var DASH_HIMAWARI_SS = '1WMsviRURr3Lwfi4zy4-dvH7DHO3uq4WXb4NBScwLqi4';
+var DASH_JUCHU_SS = '1Cg5FACS_HqpAlchsU6O4ansNHc7GO_FOWAYhpX_72_w';
+var DASH_FAIR_SS = '1POoG7cVDZ4GR6Nu-gtn1vcEjlTrRpQmR4eEaKfTaQ1o';
+function dashInc_(o, k, n) { k = String(k || '').trim() || '（空）'; o[k] = (o[k] || 0) + (n == null ? 1 : n); }
+function dashExtra_(ym, nippoVals) {
+  var out = {};
+  // 業務日報：人ごと・種別ごとの件数と金額
+  try {
+    var g = {};
+    nippoVals.forEach(function(r) {
+      if (nippoYmd_(r[0]).slice(0, 7) !== ym) return;
+      var st = String(r[1]).trim(); if (!st) return;
+      var p = g[st] = g[st] || { n: 0, kind: {}, sen: 0, noPhoto: 0, days: {} };
+      p.n++; dashInc_(p.kind, String(r[4]).split(/[、,・]/)[0]); p.sen += graphSen_(r[12]); p.days[nippoYmd_(r[0])] = 1;
+      if (/工事/.test(String(r[4])) && !String(r[20] || '').trim()) p.noPhoto++;
+    });
+    Object.keys(g).forEach(function(k) { g[k].sen = Math.round(g[k].sen); g[k].days = Object.keys(g[k].days).length; });
+    out.gyomu = g;
+  } catch (e) { out.gyomuErr = String(e); }
+  // ひまわり日報（全データ：日にち・担当・区域・面談・TEL・ポスティング）
+  try {
+    var hv = SpreadsheetApp.openById(DASH_HIMAWARI_SS).getSheetByName('全データ').getDataRange().getValues().slice(1);
+    var h = {}, hd = {};
+    hv.forEach(function(r) {
+      var d = graphYmd_(r[0]); if (d.slice(0, 7) !== ym) return;
+      var st = String(r[1]).trim(); if (!st) return;
+      var p = h[st] = h[st] || { days: {}, visits: 0, tels: 0, posts: 0 };
+      p.days[d] = 1; p.visits += Number(r[3]) || 0; p.tels += Number(r[4]) || 0; p.posts += Number(r[5]) || 0;
+      dashInc_(hd, Number(d.slice(8)), Number(r[3]) || 0);
+    });
+    Object.keys(h).forEach(function(k) { h[k].days = Object.keys(h[k].days).length; });
+    out.himawari = { staff: h, byDay: hd };
+  } catch (e) { out.himawariErr = String(e); }
+  // 受注日報（日付・登録時刻・担当・種類・…・サービス種別(8)・商品区分(10)）
+  try {
+    var jss = SpreadsheetApp.openById(DASH_JUCHU_SS);
+    var jsh = jss.getSheetByName('受注日報シート') || jss.getSheetByName('受注表') || jss.getSheetByName('受注日報') || jss.getSheets()[0];
+    var jv = jsh.getDataRange().getValues().slice(1), j = { n: 0, tanto: {}, shurui: {}, service: {}, shohin: {} };
+    jv.forEach(function(r) {
+      if (graphYmd_(r[0]).slice(0, 7) !== ym) return;
+      j.n++; dashInc_(j.tanto, r[2]); dashInc_(j.shurui, r[3]);
+      if (String(r[7]).trim()) dashInc_(j.service, r[7]);
+      if (String(r[9]).trim()) dashInc_(j.shohin, r[9]);
+    });
+    out.juchu = j;
+  } catch (e) { out.juchuErr = String(e); }
+  // フェア来店記録（来店日・区域・内容・クレジット・現金・パナカード入会・予定担当）
+  try {
+    var fv = SpreadsheetApp.openById(DASH_FAIR_SS).getSheetByName('フェア来店記録').getDataRange().getValues().slice(1);
+    var f = { n: 0, ku: {}, byDay: {}, yen: 0, card: 0 };
+    fv.forEach(function(r) {
+      var d = graphYmd_(r[0]); if (d.slice(0, 7) !== ym) return;
+      f.n++; dashInc_(f.ku, String(r[2]).replace(/[^\d①-⑨]/g, '') || '他'); dashInc_(f.byDay, Number(d.slice(8)));
+      f.yen += graphYen_(r[8]) + graphYen_(r[9]);
+      if (String(r[5]).trim() && !/^(無|なし|×|-)$/.test(String(r[5]).trim())) f.card++;
+    });
+    out.fair = f;
+  } catch (e) { out.fairErr = String(e); }
   return out;
 }
