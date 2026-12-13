@@ -72,6 +72,17 @@
   .top .two span { font-size: 13px; color: var(--sub); }
   .goalset { display: flex; gap: 6px; align-items: center; margin-top: 8px; font-size: 13px; }
   .goalset[hidden] { display: none; }
+  .pbar.stack { display: flex; height: 22px; overflow: visible; margin: 22px 0 6px; }
+  .pbar.stack > div:not(.pace):not(.gmark) { height: 100%; }
+  .pbar.stack > div:first-child { border-radius: 8px 0 0 8px; }
+  .gmark { position: absolute; top: -6px; bottom: -6px; width: 0; border-left: 2px dashed #e0393e; }
+  .gmark span { position: absolute; top: -17px; left: -14px; white-space: nowrap; font-size: 10px; color: #e0393e; font-weight: 700; }
+  .legend2 { display: grid; grid-template-columns: 1fr; gap: 3px; font-size: 13px; margin-top: 4px; }
+  .legend2 div { display: flex; align-items: baseline; }
+  .legend2 b { margin-left: auto !important; }
+  .legend2 i { display: inline-block; width: 11px; height: 11px; border-radius: 3px; margin-right: 5px; vertical-align: -1px; }
+  .legend2 b { margin-left: 6px; font-variant-numeric: tabular-nums; }
+  .legend2 small { color: var(--sub); margin-left: 4px; }
   .yotei { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--line); }
   .yotei .row b { color: var(--ink); }
   .goalset input { width: 110px; font-size: 16px; padding: 6px; border: 1px solid var(--line); border-radius: 8px; text-align: right; }
@@ -459,24 +470,27 @@ function renderTop(ym, j) {
         chip = '<span class="chip" style="background:' + st + '">' + (ratio >= 1 ? '達成' : '未達') + '</span>';
       }
     }
-    h += '<div class="uri">' + fmt(uri) + '<small>千円</small>' + (goal ? '<small> / 目標 ' + fmt(goal) + '千円</small>' : '') + chip + '</div>';
-    if (goal) {
-      h += '<div class="pbar"><div class="fill" style="width:' + Math.min(100, uri / goal * 100) + '%;background:' + st + '"></div>' +
-        (cur ? '<div class="pace" style="left:' + (day / dim * 100) + '%"></div>' : '') + '</div>';
-      var rest = Math.max(0, goal - uri), left = dim - day;
-      h += '<div class="row"><span>達成 ' + Math.round(uri / goal * 100) + '%</span>' +
-        (cur ? '<span>今日までの目安 ' + fmt(paceAmt) + '千円（' + (uri >= paceAmt ? '+' : '') + fmt(uri - paceAmt) + '）</span>' : '') + '</div>';
-      if (cur) h += '<div class="row" style="margin-top:2px"><span>' + (rest ? 'あと ' + fmt(rest) + '千円・残り' + left + '日' + (left ? '（1日 ' + fmt(rest / left) + '千円）' : '') : '目標に届きました') + '</span><span>' + u.n + '件</span></div>';
+    var y = cur && j.extra && j.extra.yotei;
+    h += '<div class="uri">' + fmt(uri) + '<small>千円 済み</small>' + (goal ? '<small> / 目標 ' + fmt(goal) + '千円</small>' : '') + chip + '</div>';
+    if (y) {
+      // 色分け：済み（緑）・予定 今月（青）・予定 来月以降（薄い青）・未約束（橙）
+      var seg = [['済み', uri, u.n, '#2e9d57'], ['予定（今月）', y.month, y.monthN, '#2f6fd6'], ['予定（来月以降）', y.later, y.laterN, '#9dbcf0'], ['未約束（日にち未定）', y.undated, y.undatedN, '#f0a030']];
+      var all = uri + y.month + y.later + y.undated, scale = Math.max(goal, all) || 1;
+      h += '<div class="pbar stack">' + seg.map(function (g) { return g[1] > 0 ? '<div style="width:' + (g[1] / scale * 100) + '%;background:' + g[3] + '"></div>' : ''; }).join('') +
+        (goal ? '<div class="gmark" style="left:' + Math.min(100, goal / scale * 100) + '%"><span>目標</span></div><div class="pace" style="left:' + (goal * day / dim / scale * 100) + '%"></div>' : '') + '</div>';
+      h += '<div class="legend2">' + seg.map(function (g) { return '<div><i style="background:' + g[3] + '"></i>' + g[0] + '<b>' + fmt(g[1]) + '</b>千円<small>' + g[2] + '件</small></div>'; }).join('') + '</div>';
+      h += '<div class="row" style="margin-top:6px"><span>ぜんぶ合わせて <b style="color:var(--ink)">' + fmt(all) + '</b>千円</span>' +
+        (goal ? '<span>済み＋今月の予定 ' + fmt(uri + y.month) + '千円（目標の ' + Math.round((uri + y.month) / goal * 100) + '%）</span>' : '') + '</div>';
+      if (goal) {
+        var rest = Math.max(0, goal - uri), left = dim - day;
+        h += '<div class="row" style="margin-top:2px"><span>済み ' + Math.round(uri / goal * 100) + '%・今日までの目安 ' + fmt(goal * day / dim) + '千円（黒い線）</span><span>' + (rest ? 'あと ' + fmt(rest) + '千円・残り' + left + '日' : '目標に届きました') + '</span></div>';
+        h += '<div style="margin-top:6px"><button class="linkbtn" id="goalEdit">目標を変える</button></div>';
+      }
+    } else if (goal) {
+      h += '<div class="pbar"><div class="fill" style="width:' + Math.min(100, uri / goal * 100) + '%;background:' + st + '"></div></div>';
+      h += '<div class="row"><span>達成 ' + Math.round(uri / goal * 100) + '%</span><span>' + u.n + '件</span></div>';
       h += '<div style="margin-top:6px"><button class="linkbtn" id="goalEdit">目標を変える</button></div>';
     } else h += '<div class="row"><span>' + u.n + '件</span></div>';
-    var y = j.extra && j.extra.yotei;
-    if (cur && y) {
-      var ysum = y.month + y.later + y.undated;
-      h += '<div class="yotei"><div class="lbl">これからの予定（成約して、まだ工事・配達していない分）</div>' +
-        '<div class="uri" style="font-size:24px">' + fmt(ysum) + '<small>千円</small></div>' +
-        '<div class="row"><span>今月中 <b>' + fmt(y.month) + '</b>千円（' + y.monthN + '件）</span><span>来月以降 <b>' + fmt(y.later) + '</b>千円（' + y.laterN + '件）</span><span>日にち未定 <b>' + fmt(y.undated) + '</b>千円（' + y.undatedN + '件）</span></div>' +
-        (goal ? '<div class="row" style="margin-top:4px"><span>今月の見込み（売上＋今月中の予定）<b>' + fmt(uri + y.month) + '</b>千円・目標の ' + Math.round((uri + y.month) / goal * 100) + '%</span></div>' : '') + '</div>';
-    }
     h += '<div class="goalset" id="goalBox"' + (goal ? ' hidden' : '') + '><span>店の目標</span><input id="goalIn" type="number" inputmode="numeric" placeholder="千円" value="' + (goal || '') + '"><span>千円</span><button id="goalSave">保存</button></div>';
   }
   // 高山の見積・服部の工事
