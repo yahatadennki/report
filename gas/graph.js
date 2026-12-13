@@ -322,3 +322,30 @@ function dashAir_(ym) {
   });
   return { made: made, won: ok ? won : null, madeN: mt, wonN: ok ? wt : null };
 }
+
+// ===== 二重の日報を消す（写真の列以外がすべて同じ行。先の行を残す。消した行は隠しシートに控える） =====
+// ?action=deldup&pin=経営PIN（見るだけ）／&run=1 で消す
+function deleteDupNippo_(run) {
+  var lock = LockService.getScriptLock(); lock.waitLock(30000);
+  try {
+    var ss = SpreadsheetApp.getActiveSpreadsheet();
+    var sh = ss.getSheetByName('日報') || ss.getSheets()[0];
+    var n = sh.getLastRow() - 1, w = sh.getLastColumn();
+    var disp = sh.getRange(2, 1, n, Math.min(20, w)).getDisplayValues();
+    var seen = {}, del = [];
+    disp.forEach(function(r, i) {
+      if (!r[0] || !r[1]) return;
+      var k = r.join('\u0001');
+      if (seen[k]) del.push({ row: i + 2, keep: seen[k], label: r[0] + ' ' + r[1] + ' ' + r[3] + ' ' + r[4] }); else seen[k] = i + 2;
+    });
+    if (run && del.length) {
+      var bk = ss.getSheetByName('削除した二重日報');
+      if (!bk) { bk = ss.insertSheet('削除した二重日報'); bk.appendRow(['消した日時', '元の行', '残した行'].concat(sh.getRange(1, 1, 1, w).getValues()[0])); bk.hideSheet(); }
+      var now = new Date();
+      del.forEach(function(d) { bk.appendRow([now, d.row, d.keep].concat(sh.getRange(d.row, 1, 1, w).getValues()[0])); });
+      del.slice().sort(function(a, b) { return b.row - a.row; }).forEach(function(d) { sh.deleteRow(d.row); });
+      try { var c = CacheService.getScriptCache(); c.removeAll(del.map(function(d) { return 'dash6_' + d.label.slice(0, 7); })); } catch (e) {}
+    }
+    return JSON.stringify({ run: !!run, count: del.length, rows: del }, null, 1);
+  } finally { lock.releaseLock(); }
+}

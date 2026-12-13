@@ -247,6 +247,10 @@ function getProductMaster_() {
     });
     return ContentService.createTextOutput(JSON.stringify(ts, null, 2));
   }
+  // 二重の日報を消す（見るだけ／run=1で消す）
+  if (e && e.parameter && e.parameter.action === 'deldup' && dashPinOk_(e.parameter.pin)) {
+    return ContentService.createTextOutput(deleteDupNippo_(e.parameter.run === '1')).setMimeType(ContentService.MimeType.JSON);
+  }
   // 数字アプリ（suji.html）：集計だけ。PINはハッシュで照合
   if (e && e.parameter && e.parameter.action === 'dash') {
     var _out = !dashPinOk_(e.parameter.pin) ? JSON.stringify({ error: 'pin' })
