@@ -36,10 +36,21 @@ csv(fs.readFileSync(S + 'ledger.csv', 'utf8')).slice(1).forEach(r => {
   if (!no || r[8] === 'invoice') return;
   const date = ymd(r[1]), sokubai = r[8] === 'sokubai';
   est[no] = { no, cust: nameKey(r[2]), custName: String(r[2] || '').trim(), total: yen(r[4]), tan: who(r[9]) || '空欄', made: ymd(r[22]) || date, koji: ymd(r[11]), sumi: ymd(r[21]),
-    seiyaku: ymd(r[23]) || ymd(r[21]) || ymd(r[11]) || (sokubai ? date : ''), sokubai };
+    seiyaku: ymd(r[23]) || ymd(r[21]) || ymd(r[11]) || (sokubai ? date : ''), sokubai, kenmei: String(r[3] || '').trim() };
   try { items[no] = JSON.parse(r[5] || '[]'); } catch (e) { items[no] = []; }
 });
 const E = Object.values(est);
+// 作り直し：同じ人・同じ月・同じお客様・同じ件名の見積は1件だけ数える（成約したものがあればそれ、無ければ最後に作ったもの）。
+// 最初は上書き保存が無く、直すたびに新しい番号で保存していたため（2026-12-13）
+(function () {
+  const g = {};
+  E.forEach(x => { if (x.sokubai || !x.cust) return; const k = [x.tan, x.made.slice(0, 7), x.cust, x.kenmei].join('|'); (g[k] = g[k] || []).push(x); });
+  Object.values(g).forEach(a => {
+    if (a.length < 2) return;
+    const keep = a.filter(x => x.seiyaku).sort((p, q) => p.no < q.no ? 1 : -1)[0] || a.slice().sort((p, q) => p.no < q.no ? 1 : -1)[0];
+    a.forEach(x => { if (x !== keep) x.old = true; });
+  });
+})();
 const ledgerFrom = E.map(x => x.made).filter(Boolean).sort()[0] || '';
 
 // ── 日報 ──
@@ -95,7 +106,7 @@ function month(ym) {
     const nr = nip.filter(r => r[1].trim() === st && r[0].startsWith(ym));
     const useNippo = st === '高山' ? nr.length >= 10 : true;
     const calVisits = cal.filter(e => e.staff === st && e.date.startsWith(ym) && !SKIP.some(w => e.title.includes(w))).length;
-    const mine = E.filter(x => x.tan === st && !x.sokubai && x.made.startsWith(ym));
+    const mine = E.filter(x => x.tan === st && !x.sokubai && !x.old && x.made.startsWith(ym));
     const won = mine.filter(x => x.seiyaku);
     const sold = E.filter(x => x.tan === st && x.seiyaku.startsWith(ym));
     const soku = sold.filter(x => x.sokubai);
@@ -186,7 +197,7 @@ function page(m) {
   <p class="note">${NOTE}</p>
 </section>`;
 }
-const NOTE = '金額は千円。<b>件数</b>＝業務日報の件数（日報が無い月の高山はカレンダーの訪問予定の数。社内の予定は除く）。<b>見込</b>＝見込シートに写真で記録した件数（撮影者で数える。8月から）。<b>販売金額</b>＝その月に成約した見積の合計（成約日・工事済・工事日の順で月を分ける。成約の記録は8月から）。その場販売は販売にも工事配達にも全額入れる。<b>工事配達金額</b>＝業務日報の一人あたり売上（6月からは写真のない工事を半額、高山は全額）。日報が無い月の高山は、見積の工事日・工事済の日にカレンダーで行った分（添付の見積書かお客様名で照合）を、行った人数で割ったもの。<b>見積</b>＝その月に初めて作った見積（作った人＝台帳の担当）。<b>成約率</b>＝その月に作った見積のうち成約したもの。<b>商品の台数</b>＝その月に成約した見積の商品（作った人で色分け）。工事・部材・電球などは数えない。';
+const NOTE = '金額は千円。<b>件数</b>＝業務日報の件数（日報が無い月の高山はカレンダーの訪問予定の数。社内の予定は除く）。<b>見込</b>＝見込シートに写真で記録した件数（撮影者で数える。8月から）。<b>販売金額</b>＝その月に成約した見積の合計（成約日・工事済・工事日の順で月を分ける。成約の記録は8月から）。その場販売は販売にも工事配達にも全額入れる。<b>工事配達金額</b>＝業務日報の一人あたり売上（6月からは写真のない工事を半額、高山は全額）。日報が無い月の高山は、見積の工事日・工事済の日にカレンダーで行った分（添付の見積書かお客様名で照合）を、行った人数で割ったもの。<b>見積</b>＝その月に初めて作った見積（作った人＝台帳の担当）。同じお客様・同じ件名の作り直しは1件（成約したもの、無ければ最後のもの）。<b>成約率</b>＝その月に作った見積のうち成約したもの。<b>商品の台数</b>＝その月に成約した見積の商品（作った人で色分け）。工事・部材・電球などは数えない。';
 
 // ── エアコンだけの1枚 ──
 const AIR_EXCL = /取付|取外|工事|移設|洗浄|クリーニング|リサイクル|カバー|配管|置台|架台|処分/;
@@ -212,7 +223,7 @@ function airPage() {
   // 月ごと
   const airFrom = air.map(a => a.x.made).filter(Boolean).sort()[0].slice(0, 7);   // エアコンの見積が台帳に出てきた月から
   const mrows = months.filter(ym => ym >= airFrom).map(ym => {
-    const made = air.filter(a => a.x.made.startsWith(ym));
+    const made = air.filter(a => !a.x.old && a.x.made.startsWith(ym));
     const madeWon = made.filter(a => a.x.seiyaku);
     const w = won.filter(a => a.x.seiyaku.startsWith(ym));
     const ok = ym >= SEIYAKU_FROM;

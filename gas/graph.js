@@ -42,12 +42,21 @@ function dailyGraphData_(ymd, nippoVals) {
     var date = graphYmd_(r[1]), sokubai = r[8] === 'sokubai';
     var x = { no: no, cust: graphNameKey_(r[2]), total: graphYen_(r[4]), tan: graphWho_(r[9]),
       made: graphYmd_(r[22]) || date, koji: graphYmd_(r[11]), sumi: graphYmd_(r[21]),
-      seiyaku: graphYmd_(r[23]) || graphYmd_(r[21]) || graphYmd_(r[11]) || (sokubai ? date : ''), sokubai: sokubai };
+      seiyaku: graphYmd_(r[23]) || graphYmd_(r[21]) || graphYmd_(r[11]) || (sokubai ? date : ''), sokubai: sokubai, kenmei: String(r[3] || '').trim() };
     est[no] = x; E.push(x);
+  });
+  // 作り直し：同じ人・同じ月・同じお客様・同じ件名の見積は1件だけ数える（成約したもの→無ければ最後のもの）。実績と同じ
+  var grp = {};
+  E.forEach(function(x) { if (x.sokubai || !x.cust) return; var k = [x.tan, x.made.slice(0, 7), x.cust, x.kenmei].join('|'); (grp[k] = grp[k] || []).push(x); });
+  Object.keys(grp).forEach(function(k) {
+    var a = grp[k]; if (a.length < 2) return;
+    var desc = function(p, q) { return p.no < q.no ? 1 : -1; };
+    var keep = a.filter(function(x) { return x.seiyaku; }).sort(desc)[0] || a.slice().sort(desc)[0];
+    a.forEach(function(x) { if (x !== keep) x.old = true; });
   });
   E.forEach(function(x) {
     var m = byD[x.made];
-    if (m && !x.sokubai) { if (x.tan === '高山') m.tak += x.total / 1000; else if (x.tan === '伊藤') m.ito += x.total / 1000; }
+    if (m && !x.sokubai && !x.old) { if (x.tan === '高山') m.tak += x.total / 1000; else if (x.tan === '伊藤') m.ito += x.total / 1000; }
     var s = byD[x.seiyaku];
     if (s) s.sei += x.total / 1000;
   });
@@ -207,7 +216,7 @@ function dashUpto_(ym) {
   return ym + '-' + ('0' + last).slice(-2);
 }
 function dashMonth_(ym) {
-  var cache = CacheService.getScriptCache(), key = 'dash_' + ym;
+  var cache = CacheService.getScriptCache(), key = 'dash3_' + ym;
   var hit = cache.get(key); if (hit) return hit;
   var upto = dashUpto_(ym);
   var nv = dashNippoVals_();
