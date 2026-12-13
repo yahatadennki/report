@@ -72,6 +72,8 @@
   .top .two span { font-size: 13px; color: var(--sub); }
   .goalset { display: flex; gap: 6px; align-items: center; margin-top: 8px; font-size: 13px; }
   .goalset[hidden] { display: none; }
+  .yotei { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--line); }
+  .yotei .row b { color: var(--ink); }
   .goalset input { width: 110px; font-size: 16px; padding: 6px; border: 1px solid var(--line); border-radius: 8px; text-align: right; }
   .goalset button, .linkbtn { border: 1px solid var(--line); background: #fff; border-radius: 8px; padding: 6px 10px; font-size: 13px; }
   .linkbtn { border: 0; background: none; color: var(--sub); text-decoration: underline; padding: 0; }
@@ -467,6 +469,14 @@ function renderTop(ym, j) {
       if (cur) h += '<div class="row" style="margin-top:2px"><span>' + (rest ? 'あと ' + fmt(rest) + '千円・残り' + left + '日' + (left ? '（1日 ' + fmt(rest / left) + '千円）' : '') : '目標に届きました') + '</span><span>' + u.n + '件</span></div>';
       h += '<div style="margin-top:6px"><button class="linkbtn" id="goalEdit">目標を変える</button></div>';
     } else h += '<div class="row"><span>' + u.n + '件</span></div>';
+    var y = j.extra && j.extra.yotei;
+    if (cur && y) {
+      var ysum = y.month + y.later + y.undated;
+      h += '<div class="yotei"><div class="lbl">これからの予定（成約して、まだ工事・配達していない分）</div>' +
+        '<div class="uri" style="font-size:24px">' + fmt(ysum) + '<small>千円</small></div>' +
+        '<div class="row"><span>今月中 <b>' + fmt(y.month) + '</b>千円（' + y.monthN + '件）</span><span>来月以降 <b>' + fmt(y.later) + '</b>千円（' + y.laterN + '件）</span><span>日にち未定 <b>' + fmt(y.undated) + '</b>千円（' + y.undatedN + '件）</span></div>' +
+        (goal ? '<div class="row" style="margin-top:4px"><span>今月の見込み（売上＋今月中の予定）<b>' + fmt(uri + y.month) + '</b>千円・目標の ' + Math.round((uri + y.month) / goal * 100) + '%</span></div>' : '') + '</div>';
+    }
     h += '<div class="goalset" id="goalBox"' + (goal ? ' hidden' : '') + '><span>店の目標</span><input id="goalIn" type="number" inputmode="numeric" placeholder="千円" value="' + (goal || '') + '"><span>千円</span><button id="goalSave">保存</button></div>';
   }
   // 高山の見積・服部の工事

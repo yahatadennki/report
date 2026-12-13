@@ -44,7 +44,7 @@ function dailyGraphData_(ymd, nippoVals) {
     var x = { no: no, cust: graphNameKey_(r[2]), total: graphYen_(r[4]), tan: graphWho_(r[9]),
       made: graphYmd_(r[22]) || date, koji: graphYmd_(r[11]), sumi: graphYmd_(r[21]),
       seiyaku: graphYmd_(r[23]) || graphYmd_(r[21]) || graphYmd_(r[11]) || (sokubai ? date : ''), sokubai: sokubai, kenmei: String(r[3] || '').trim() };
-    x.items = r[5]; est[no] = x; E.push(x);
+    x.items = r[5]; x.seiDate = graphYmd_(r[23]); est[no] = x; E.push(x);
   });
   // 作り直し：同じ人・同じ月・同じお客様・同じ件名の見積は1件だけ数える（成約したもの→無ければ最後のもの）。実績と同じ
   var grp = {};
@@ -218,7 +218,7 @@ function dashUpto_(ym) {
   return ym + '-' + ('0' + last).slice(-2);
 }
 function dashMonth_(ym) {
-  var cache = CacheService.getScriptCache(), key = 'dash7_' + ym;
+  var cache = CacheService.getScriptCache(), key = 'dash8_' + ym;
   var hit = cache.get(key); if (hit) return hit;
   var upto = dashUpto_(ym);
   var nv = dashNippoVals_();
@@ -294,6 +294,16 @@ function dashExtra_(ym, nippoVals) {
       if (d && d.slice(0, 7) === ym && d <= upto) { u += x.total; un++; }
     });
     out.uriage = { sen: Math.round(u / 1000), n: un };
+    // これからの予定＝成約していて、まだ工事・配達していない見積（工事日が明日以降／工事日が未定で成約日あり）
+    var today = Utilities.formatDate(new Date(), 'Asia/Tokyo', 'yyyy-MM-dd'), ym0 = today.slice(0, 7);
+    var y = { month: 0, monthN: 0, later: 0, laterN: 0, undated: 0, undatedN: 0 };
+    (GRAPH_E_MEMO_ || []).forEach(function(x) {
+      if (x.old || x.sokubai || x.sumi) return;
+      if (x.koji && x.koji > today) { if (x.koji.slice(0, 7) === ym0) { y.month += x.total; y.monthN++; } else { y.later += x.total; y.laterN++; } }
+      else if (!x.koji && x.seiDate) { y.undated += x.total; y.undatedN++; }
+    });
+    ['month', 'later', 'undated'].forEach(function(k) { y[k] = Math.round(y[k] / 1000); });
+    out.yotei = y;
   } catch (e) { out.uriageErr = String(e); }
   // フェア来店記録（来店日・区域・内容・クレジット・現金・パナカード入会・予定担当）
   try {
@@ -354,7 +364,7 @@ function deleteDupNippo_(run) {
       var now = new Date();
       del.forEach(function(d) { bk.appendRow([now, d.row, d.keep].concat(sh.getRange(d.row, 1, 1, w).getValues()[0])); });
       del.slice().sort(function(a, b) { return b.row - a.row; }).forEach(function(d) { sh.deleteRow(d.row); });
-      try { var c = CacheService.getScriptCache(); c.removeAll(del.map(function(d) { return 'dash7_' + d.label.slice(0, 7); })); } catch (e) {}
+      try { var c = CacheService.getScriptCache(); c.removeAll(del.map(function(d) { return 'dash8_' + d.label.slice(0, 7); })); } catch (e) {}
     }
     return JSON.stringify({ run: !!run, count: del.length, rows: del }, null, 1);
   } finally { lock.releaseLock(); }
