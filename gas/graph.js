@@ -11,6 +11,7 @@ var GRAPH_JUCHU_URL = 'https://script.google.com/macros/s/AKfycbybHVTvastbYdcePL
 var GRAPH_SKIP = ['在庫確認', '当日急ぎ', '片付け', '日報', '伝票', '準備', '予定あり', '予定有り', 'TEL】', '☎', '電話連絡', '連絡】', '見積り', '見積書', '発注', '入荷', '納期', '休', '会議', '打合せ', 'ミーティング', '朝礼', 'フェア準備', '口座', '買物'];
 
 var GRAPH_CSV_MEMO_ = null; // 1回の実行の中で台帳を何度も取りに行かない
+var GRAPH_E_MEMO_ = null;   // 最後に読んだ見積（エアコンの台数用）
 
 function graphYmd_(v) {
   if (v instanceof Date) return Utilities.formatDate(v, 'Asia/Tokyo', 'yyyy-MM-dd');
@@ -43,7 +44,7 @@ function dailyGraphData_(ymd, nippoVals) {
     var x = { no: no, cust: graphNameKey_(r[2]), total: graphYen_(r[4]), tan: graphWho_(r[9]),
       made: graphYmd_(r[22]) || date, koji: graphYmd_(r[11]), sumi: graphYmd_(r[21]),
       seiyaku: graphYmd_(r[23]) || graphYmd_(r[21]) || graphYmd_(r[11]) || (sokubai ? date : ''), sokubai: sokubai, kenmei: String(r[3] || '').trim() };
-    est[no] = x; E.push(x);
+    x.items = r[5]; est[no] = x; E.push(x);
   });
   // 作り直し：同じ人・同じ月・同じお客様・同じ件名の見積は1件だけ数える（成約したもの→無ければ最後のもの）。実績と同じ
   var grp = {};
@@ -99,6 +100,7 @@ function dailyGraphData_(ymd, nippoVals) {
     });
     E.forEach(function(x) { if (x.sokubai && x.tan === '高山' && byD[x.seiyaku]) byD[x.seiyaku].koji += x.total / 1000; });
   }
+  GRAPH_E_MEMO_ = E;
   return days;
 }
 
@@ -216,7 +218,7 @@ function dashUpto_(ym) {
   return ym + '-' + ('0' + last).slice(-2);
 }
 function dashMonth_(ym) {
-  var cache = CacheService.getScriptCache(), key = 'dash3_' + ym;
+  var cache = CacheService.getScriptCache(), key = 'dash6_' + ym;
   var hit = cache.get(key); if (hit) return hit;
   var upto = dashUpto_(ym);
   var nv = dashNippoVals_();
@@ -281,6 +283,8 @@ function dashExtra_(ym, nippoVals) {
     });
     out.juchu = j;
   } catch (e) { out.juchuErr = String(e); }
+  // エアコン（見積台数＝その月に作った見積・作り直しは1件／成約台数＝その月に成約。成約は8月から）
+  try { out.air = dashAir_(ym); } catch (e) { out.airErr = String(e); }
   // フェア来店記録（来店日・区域・内容・クレジット・現金・パナカード入会・予定担当）
   try {
     var fv = SpreadsheetApp.openById(DASH_FAIR_SS).getSheetByName('フェア来店記録').getDataRange().getValues().slice(1);
@@ -294,4 +298,27 @@ function dashExtra_(ym, nippoVals) {
     out.fair = f;
   } catch (e) { out.fairErr = String(e); }
   return out;
+}
+
+// エアコン本体＝明細の品名かメモに型番（CS-○○数字）があり、取付・取外・工事・リサイクル等ではない行
+var AIR_EXCL_ = /取付|取外|工事|移設|洗浄|クリーニング|リサイクル|カバー|配管|置台|架台|処分|キャンペーン/;
+var AIR_SERIES_ = ['LV', 'XS', 'EX', 'GX', 'J', 'F'];
+function airUnits_(x) {
+  var it = []; try { it = JSON.parse(x.items || '[]'); } catch (e) { it = []; }
+  var out = [];
+  it.forEach(function(i) {
+    var s = String(i.name || '') + ' ' + String(i.note || ''), m = s.match(/CS-([A-Z]*)\d/);
+    if (!m || i.isSubtotal || AIR_EXCL_.test(String(i.name || ''))) return;
+    out.push({ series: AIR_SERIES_.indexOf(m[1]) >= 0 ? m[1] : 'その他', qty: Number(i.qty) || 1 });
+  });
+  return out;
+}
+function dashAir_(ym) {
+  var E = GRAPH_E_MEMO_ || [], made = {}, won = {}, mt = 0, wt = 0, ok = ym >= '2026-08';
+  E.forEach(function(x) {
+    var u = null;
+    if (!x.old && x.made.slice(0, 7) === ym) { u = airUnits_(x); u.forEach(function(a) { dashInc_(made, a.series, a.qty); mt += a.qty; }); }
+    if (ok && x.seiyaku.slice(0, 7) === ym) { (u || airUnits_(x)).forEach(function(a) { dashInc_(won, a.series, a.qty); wt += a.qty; }); }
+  });
+  return { made: made, won: ok ? won : null, madeN: mt, wonN: ok ? wt : null };
 }

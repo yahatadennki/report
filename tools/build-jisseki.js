@@ -200,20 +200,21 @@ function page(m) {
 const NOTE = '金額は千円。<b>件数</b>＝業務日報の件数（日報が無い月の高山はカレンダーの訪問予定の数。社内の予定は除く）。<b>見込</b>＝見込シートに写真で記録した件数（撮影者で数える。8月から）。<b>販売金額</b>＝その月に成約した見積の合計（成約日・工事済・工事日の順で月を分ける。成約の記録は8月から）。その場販売は販売にも工事配達にも全額入れる。<b>工事配達金額</b>＝業務日報の一人あたり売上（6月からは写真のない工事を半額、高山は全額）。日報が無い月の高山は、見積の工事日・工事済の日にカレンダーで行った分（添付の見積書かお客様名で照合）を、行った人数で割ったもの。<b>見積</b>＝その月に初めて作った見積（作った人＝台帳の担当）。同じお客様・同じ件名の作り直しは1件（成約したもの、無ければ最後のもの）。<b>成約率</b>＝その月に作った見積のうち成約したもの。<b>商品の台数</b>＝その月に成約した見積の商品（作った人で色分け）。工事・部材・電球などは数えない。';
 
 // ── エアコンだけの1枚 ──
-const AIR_EXCL = /取付|取外|工事|移設|洗浄|クリーニング|リサイクル|カバー|配管|置台|架台|処分/;
+const SERIES_ORDER = ['LV', 'XS', 'EX', 'GX', 'J', 'F', 'その他'];
+const AIR_EXCL = /取付|取外|工事|移設|洗浄|クリーニング|リサイクル|カバー|配管|置台|架台|処分|キャンペーン/;
 const air = [];   // エアコン本体の行（1行＝見積の1明細）
 E.forEach(x => (items[x.no] || []).forEach(it => {
+  // 本体＝品名かメモに型番（CS-○○数字）がある行。品名に「エアコン」が無い書き方（エ）キット・CS-F286D など）も拾う（2026-12-13）
   const nm = String(it.name || '');
-  if (it.cls !== 'shohin' || it.isSubtotal || !/エアコン/.test(nm) || AIR_EXCL.test(nm)) return;
-  const model = String(it.note || '').trim();
-  const sm = model.match(/^CS-([A-Z]*)\d/);
-  const series = /床置/.test(nm) ? '床置き' : (sm && sm[1]) || (nm.match(/([A-Z]+)シリーズ/) || [])[1] || 'その他';
+  const mm = (nm + ' ' + String(it.note || '')).match(/CS-([A-Z]*)\d[\w-]*/);
+  if (!mm || it.isSubtotal || AIR_EXCL.test(nm)) return;
+  const model = mm[0];
+  const series = SERIES_ORDER.includes(mm[1]) ? mm[1] : 'その他';
   let kw = Number((nm.match(/\(([\d.]+)kW\)/) || [])[1]);
   if (!kw) { const d = model.match(/^CS-[A-Z]*(\d)(\d)\d/); kw = d ? Number(d[1] + '.' + d[2]) : 0; }
   air.push({ x, model, nm, series, kw, v200: /200V/.test(nm) || /\d2$/.test(model), qty: Number(it.qty) || 1, price: yen(it.price), teika: yen(it.teika) });
 }));
 const KW = [['〜2.5', k => k > 0 && k <= 2.5], ['2.8', k => k === 2.8], ['3.6', k => k === 3.6], ['4.0', k => k === 4], ['5.6', k => k === 5.6], ['6.3〜', k => k >= 6.3], ['不明', k => !k]];
-const SERIES_ORDER = ['J', 'XS', 'EX', 'X', 'LX', '床置き', 'その他'];
 function airPage() {
   const won = air.filter(a => a.x.seiyaku && a.x.seiyaku >= SEIYAKU_FROM);
   const sumQ = l => l.reduce((s, a) => s + a.qty, 0);
