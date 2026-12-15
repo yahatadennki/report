@@ -83,6 +83,17 @@
   .legend2 i { display: inline-block; width: 11px; height: 11px; border-radius: 3px; margin-right: 5px; vertical-align: -1px; }
   .legend2 b { margin-left: 6px; font-variant-numeric: tabular-nums; }
   .legend2 small { color: var(--sub); margin-left: 4px; }
+  .tap { cursor: pointer; border-radius: 6px; }
+  .tap:active, .tap.on { background: #f1f4f8; }
+  .tap .ar { color: var(--sub); font-size: 11px; margin-left: 4px; }
+  .dtl { margin: 6px 0 4px; font-size: 12.5px; max-height: 360px; overflow: auto; border: 1px solid var(--line); border-radius: 8px; }
+  .dtl table { width: 100%; border-collapse: collapse; }
+  .dtl th, .dtl td { padding: 4px 6px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
+  .dtl td.w { white-space: normal; }
+  .dtl td.n, .dtl th.n { text-align: right; font-variant-numeric: tabular-nums; }
+  .dtl th { background: #f6f7f9; position: sticky; top: 0; }
+  .legend2 .dtl { display: block; }
+  .dtl[hidden], .legend2 .dtl[hidden] { display: none; }
   .yotei { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--line); }
   .yotei .row b { color: var(--ink); }
   .goalset input { width: 110px; font-size: 16px; padding: 6px; border: 1px solid var(--line); border-radius: 8px; text-align: right; }
@@ -448,7 +459,17 @@ function renderExtra(x) {
 }
 // ---------- 1番上：売上と目標・高山の見積・服部の工事 ----------
 var lastJ = null;
+var DT = {};
+function esc(t) { return String(t == null ? '' : t).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+function dtTable(d) {
+  var L = d.list.slice().sort(function (a, b) { return a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0; });
+  if (!L.length) return '<div style="padding:8px;color:var(--sub)">ありません</div>';
+  var sum = 0, h = '<table><tr><th>' + d.dl + '</th><th>' + (d.h2 || '名前') + '</th><th>' + (d.h3 || '件名') + '</th><th class="n">金額（円）</th></tr>';
+  L.forEach(function (r) { sum += r[3]; h += '<tr><td>' + (+r[0].slice(5, 7)) + '/' + (+r[0].slice(8, 10)) + '</td><td class="w">' + esc(r[1]) + '</td><td class="w">' + esc(r[2]) + '</td><td class="n">' + Math.round(r[3]).toLocaleString() + '</td></tr>'; });
+  return h + '<tr><th colspan="3">合計 ' + L.length + '件</th><th class="n">' + Math.round(sum).toLocaleString() + '</th></tr></table>';
+}
 function renderTop(ym, j) {
+  DT = {};
   lastJ = j;
   var u = (j.extra && j.extra.uriage) || null, goal = j.goal || 0, uri = u ? u.sen : 0;
   var now = nowYm(), cur = ym === now;
@@ -478,7 +499,8 @@ function renderTop(ym, j) {
       var all = uri + y.month + y.later + y.undated, scale = Math.max(goal, all) || 1;
       h += '<div class="pbar stack">' + seg.map(function (g) { return g[1] > 0 ? '<div style="width:' + (g[1] / scale * 100) + '%;background:' + g[3] + '"></div>' : ''; }).join('') +
         (goal ? '<div class="gmark" style="left:' + Math.min(100, goal / scale * 100) + '%"><span>目標</span></div><div class="pace" style="left:' + (goal * day / dim / scale * 100) + '%"></div>' : '') + '</div>';
-      h += '<div class="legend2">' + seg.map(function (g) { return '<div><i style="background:' + g[3] + '"></i>' + g[0] + '<b>' + fmt(g[1]) + '</b>千円<small>' + g[2] + '件</small></div>'; }).join('') + '</div>';
+      var segL = [[u.list, '工事日'], [y.monthL, '工事日'], [y.laterL, '工事日'], [y.undatedL, '成約日']];
+      h += '<div class="legend2">' + seg.map(function (g, i) { var L = segL[i]; DT['s' + i] = L[0] ? { list: L[0], dl: L[1] } : null; return '<div class="tap" data-dt="s' + i + '"><i style="background:' + g[3] + '"></i>' + g[0] + '<b>' + fmt(g[1]) + '</b>千円<small>' + g[2] + '件</small><span class="ar">▼</span></div><div class="dtl" id="dt_s' + i + '" hidden></div>'; }).join('') + '</div>';
       h += '<div class="row" style="margin-top:6px"><span>ぜんぶ合わせて <b style="color:var(--ink)">' + fmt(all) + '</b>千円</span>' +
         (goal ? '<span>済み＋今月の予定 ' + fmt(uri + y.month) + '千円（目標の ' + Math.round((uri + y.month) / goal * 100) + '%）</span>' : '') + '</div>';
       if (goal) {
@@ -498,10 +520,17 @@ function renderTop(ym, j) {
   var est = t[1] + t[2];
   var hat = (j.staff || []).filter(function (s) { return s.name === '服部'; })[0];
   var hv = hat ? hat.value : 0;
-  h += '<div class="two"><div><span>高山の見積</span><b>' + fmt(t[1]) + '<small style="font-size:12px;font-weight:400;color:var(--sub)">千円</small></b><span>見積全体の ' + (est ? Math.round(t[1] / est * 100) + '%' : '–') + '</span></div>' +
-    '<div><span>服部の工事</span><b>' + fmt(hv) + '<small style="font-size:12px;font-weight:400;color:var(--sub)">千円</small></b><span>売上の ' + (uri ? Math.round(hv / uri * 100) + '%' : '–') + '（2人工事は半分）</span></div></div>';
+  DT.tak = u && u.takList ? { list: u.takList, dl: '作った日' } : null;
+  DT.hat = u && u.hatList ? { list: u.hatList, dl: '日報の日', h2: '現場', h3: '作業' } : null;
+  h += '<div class="two"><div class="tap" data-dt="tak"><span>高山の見積 <span class="ar">▼</span></span><b>' + fmt(t[1]) + '<small style="font-size:12px;font-weight:400;color:var(--sub)">千円</small></b><span>見積全体の ' + (est ? Math.round(t[1] / est * 100) + '%' : '–') + '</span></div>' +
+    '<div class="tap" data-dt="hat"><span>服部の工事 <span class="ar">▼</span></span><b>' + fmt(hv) + '<small style="font-size:12px;font-weight:400;color:var(--sub)">千円</small></b><span>売上の ' + (uri ? Math.round(hv / uri * 100) + '%' : '–') + '（2人工事は半分）</span></div></div><div class="dtl" id="dt_tak" hidden></div><div class="dtl" id="dt_hat" hidden></div>';
   $('topCard').style.setProperty('--st', st);
   $('topCard').innerHTML = h;
+  Array.prototype.forEach.call($('topCard').querySelectorAll('.tap'), function (el) {
+    var k = el.getAttribute('data-dt'), box = $('dt_' + k), d = DT[k];
+    if (!d) { el.classList.remove('tap'); var a = el.querySelector('.ar'); if (a) a.remove(); return; }
+    el.onclick = function () { var open = box.hidden; if (open && !box.innerHTML) box.innerHTML = dtTable(d); box.hidden = !open; el.classList.toggle('on', open); el.querySelector('.ar').textContent = open ? '▲' : '▼'; };
+  });
   if ($('goalEdit')) $('goalEdit').onclick = function () { $('goalBox').hidden = false; $('goalIn').focus(); };
   if ($('goalSave')) $('goalSave').onclick = function () {
     var v = Math.round(Number($('goalIn').value));

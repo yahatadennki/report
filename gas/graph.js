@@ -44,7 +44,7 @@ function dailyGraphData_(ymd, nippoVals) {
     var x = { no: no, cust: graphNameKey_(r[2]), total: graphYen_(r[4]), tan: graphWho_(r[9]),
       made: graphYmd_(r[22]) || date, koji: graphYmd_(r[11]), sumi: graphYmd_(r[21]),
       seiyaku: graphYmd_(r[23]) || graphYmd_(r[21]) || graphYmd_(r[11]) || (sokubai ? date : ''), sokubai: sokubai, kenmei: String(r[3] || '').trim() };
-    x.items = r[5]; x.seiDate = graphYmd_(r[23]); est[no] = x; E.push(x);
+    x.items = r[5]; x.name = String(r[2] || '').trim(); x.seiDate = graphYmd_(r[23]); est[no] = x; E.push(x);
   });
   // 作り直し：同じ人・同じ月・同じお客様・同じ件名の見積は1件だけ数える（成約したもの→無ければ最後のもの）。実績と同じ
   var grp = {};
@@ -218,7 +218,7 @@ function dashUpto_(ym) {
   return ym + '-' + ('0' + last).slice(-2);
 }
 function dashMonth_(ym) {
-  var cache = CacheService.getScriptCache(), key = 'dash8_' + ym;
+  var cache = CacheService.getScriptCache(), key = 'dash10_' + ym;
   var hit = cache.get(key); if (hit) return hit;
   var upto = dashUpto_(ym);
   var nv = dashNippoVals_();
@@ -287,20 +287,25 @@ function dashExtra_(ym, nippoVals) {
   try { out.air = dashAir_(ym); } catch (e) { out.airErr = String(e); }
   // 売上＝その月に工事・配達した見積の合計（工事済→工事日。その場販売は販売日）。今日より先の工事日は入れない
   try {
-    var upto = dashUpto_(ym), u = 0, un = 0;
+    var upto = dashUpto_(ym), u = 0, un = 0, ul = [], tl = [];
+    (GRAPH_E_MEMO_ || []).forEach(function(x) { if (!x.old && !x.sokubai && x.tan === '高山' && x.made.slice(0, 7) === ym && x.made <= upto) tl.push([x.made, x.name, x.kenmei, x.total]); });
     (GRAPH_E_MEMO_ || []).forEach(function(x) {
       if (x.old) return;
       var d = x.sumi || x.koji || (x.sokubai ? x.seiyaku : '');
-      if (d && d.slice(0, 7) === ym && d <= upto) { u += x.total; un++; }
+      if (d && d.slice(0, 7) === ym && d <= upto) { u += x.total; un++; ul.push([d, x.name, x.kenmei, x.total]); }
     });
-    out.uriage = { sen: Math.round(u / 1000), n: un };
+    out.uriage = { sen: Math.round(u / 1000), n: un, list: ul, takList: tl };
+    // 服部の工事（日報の1人あたり金額。目標と同じ数え方）
+    var hl = [];
+    nippoVals.forEach(function(r) { if (nippoYmd_(r[0]).slice(0, 7) !== ym || String(r[1]).trim() !== '服部') return; var a = (Number(r[12]) || Number(r[11]) || 0) * 1000; if (a) hl.push([nippoYmd_(r[0]), String(r[3] || '').trim(), String(r[4] || '').trim(), a]); });
+    out.uriage.hatList = hl;
     // これからの予定＝成約していて、まだ工事・配達していない見積（工事日が明日以降／工事日が未定で成約日あり）
     var today = Utilities.formatDate(new Date(), 'Asia/Tokyo', 'yyyy-MM-dd'), ym0 = today.slice(0, 7);
-    var y = { month: 0, monthN: 0, later: 0, laterN: 0, undated: 0, undatedN: 0 };
+    var y = { month: 0, monthN: 0, later: 0, laterN: 0, undated: 0, undatedN: 0, monthL: [], laterL: [], undatedL: [] };
     (GRAPH_E_MEMO_ || []).forEach(function(x) {
       if (x.old || x.sokubai || x.sumi) return;
-      if (x.koji && x.koji > today) { if (x.koji.slice(0, 7) === ym0) { y.month += x.total; y.monthN++; } else { y.later += x.total; y.laterN++; } }
-      else if (!x.koji && x.seiDate) { y.undated += x.total; y.undatedN++; }
+      if (x.koji && x.koji > today) { var row = [x.koji, x.name, x.kenmei, x.total]; if (x.koji.slice(0, 7) === ym0) { y.month += x.total; y.monthN++; y.monthL.push(row); } else { y.later += x.total; y.laterN++; y.laterL.push(row); } }
+      else if (!x.koji && x.seiDate) { y.undated += x.total; y.undatedN++; y.undatedL.push([x.seiDate, x.name, x.kenmei, x.total]); }
     });
     ['month', 'later', 'undated'].forEach(function(k) { y[k] = Math.round(y[k] / 1000); });
     out.yotei = y;
@@ -364,7 +369,7 @@ function deleteDupNippo_(run) {
       var now = new Date();
       del.forEach(function(d) { bk.appendRow([now, d.row, d.keep].concat(sh.getRange(d.row, 1, 1, w).getValues()[0])); });
       del.slice().sort(function(a, b) { return b.row - a.row; }).forEach(function(d) { sh.deleteRow(d.row); });
-      try { var c = CacheService.getScriptCache(); c.removeAll(del.map(function(d) { return 'dash8_' + d.label.slice(0, 7); })); } catch (e) {}
+      try { var c = CacheService.getScriptCache(); c.removeAll(del.map(function(d) { return 'dash10_' + d.label.slice(0, 7); })); } catch (e) {}
     }
     return JSON.stringify({ run: !!run, count: del.length, rows: del }, null, 1);
   } finally { lock.releaseLock(); }
