@@ -471,10 +471,10 @@ function renderTop(ym, j) {
       }
     }
     var y = cur && j.extra && j.extra.yotei;
-    h += '<div class="uri">' + fmt(uri) + '<small>千円 済み</small>' + (goal ? '<small> / 目標 ' + fmt(goal) + '千円</small>' : '') + chip + '</div>';
+    h += '<div class="uri">' + fmt(uri) + '<small>千円 工事・配達済み</small>' + (goal ? '<small> / 目標 ' + fmt(goal) + '千円</small>' : '') + chip + '</div>';
     if (y) {
       // 色分け：済み（緑）・予定 今月（青）・予定 来月以降（薄い青）・未約束（橙）
-      var seg = [['済み', uri, u.n, '#2e9d57'], ['予定（今月）', y.month, y.monthN, '#2f6fd6'], ['予定（来月以降）', y.later, y.laterN, '#9dbcf0'], ['未約束（日にち未定）', y.undated, y.undatedN, '#f0a030']];
+      var seg = [['工事・配達済み', uri, u.n, '#2e9d57'], ['予定（今月）', y.month, y.monthN, '#2f6fd6'], ['予定（来月以降）', y.later, y.laterN, '#9dbcf0'], ['未約束（日にち未定）', y.undated, y.undatedN, '#f0a030']];
       var all = uri + y.month + y.later + y.undated, scale = Math.max(goal, all) || 1;
       h += '<div class="pbar stack">' + seg.map(function (g) { return g[1] > 0 ? '<div style="width:' + (g[1] / scale * 100) + '%;background:' + g[3] + '"></div>' : ''; }).join('') +
         (goal ? '<div class="gmark" style="left:' + Math.min(100, goal / scale * 100) + '%"><span>目標</span></div><div class="pace" style="left:' + (goal * day / dim / scale * 100) + '%"></div>' : '') + '</div>';
