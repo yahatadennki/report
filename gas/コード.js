@@ -627,7 +627,7 @@ function doPost(e) {
 
 // ===== 報告書PDF自動生成：写真をA4縦・2列×2行（4枚/ページ）で「完了報告書(PDF)」フォルダへ =====
 function createKoujiPDF(data) {
-  const photos = (data.photos || []).slice(0, 20);
+  const photos = (data.photos || []).slice(0, 32);
   if (photos.length === 0) return;
 
   // 現調のみ→現調報告書、工事/配達/修理（現調と混在含む）→完了報告書

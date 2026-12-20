@@ -276,7 +276,7 @@
       <div id="photo-type-hint" style="font-size:12px;font-weight:bold;color:#2e7d32;margin-bottom:10px;"></div>
       <div id="photo-no-report-msg" class="hidden" style="background:#fff3cd;color:#856404;border:1px solid #ffc107;border-radius:6px;padding:8px 12px;font-size:13px;margin-bottom:10px;">⚠️ 写真がないため報告書は作成されません</div>
       <input type="file" id="files" accept="image/*" multiple>
-      <div class="photo-count" id="photo-count-display">0/16枚</div>
+      <div class="photo-count" id="photo-count-display">0/32枚</div>
       <div class="photo-preview" id="preview"></div>
     </div>
 
@@ -769,12 +769,12 @@ createButtons('group-workType', WORK_TYPES, 'workType', true);
     document.getElementById('creditTiming').onchange = e => { state.creditTiming = e.target.value; };
 
     function updatePhotoCount() {
-      document.getElementById('photo-count-display').textContent = state.photos.length + '/16枚';
+      document.getElementById('photo-count-display').textContent = state.photos.length + '/32枚';
     }
 
     document.getElementById('files').onchange = e => {
-      const remaining = 16 - state.photos.length;
-      if (remaining <= 0) { alert('写真は16枚までです'); e.target.value = ''; return; }
+      const remaining = 32 - state.photos.length;
+      if (remaining <= 0) { alert('写真は32枚までです'); e.target.value = ''; return; }
       Array.from(e.target.files).slice(0, remaining).forEach(file => {
         const reader = new FileReader();
         reader.onload = ev => {
