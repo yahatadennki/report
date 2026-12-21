@@ -190,6 +190,7 @@
     <div class="card"><h2>お金の数字（千円）</h2><table id="monTbl"></table></div>
     <div class="card"><h2>❄ エアコン 見積台数</h2><div class="tblwrap"><table id="airMadeTbl"></table></div></div>
     <div class="card"><h2>❄ エアコン 成約台数</h2><div class="tblwrap"><table id="airWonTbl"></table></div><p class="empty" style="margin-top:6px">成約の記録は8月から。比率＝その列の台数÷合計</p></div>
+    <div class="card"><h2>❄ エアコン 工事台数</h2><div class="tblwrap"><table id="airDoneTbl"></table></div><p class="empty" style="margin-top:6px">工事・配達した月で数えます（売上と同じ）。比率＝その列の台数÷合計</p></div>
     <div class="card"><h2>動きの数字（件）</h2><div class="tblwrap"><table id="actTbl"></table></div></div>
   </section>
 </div>
@@ -381,17 +382,17 @@ var SERIES = ['LV', 'XS', 'EX', 'GX', 'J', 'F', 'その他'];
 function pct(n, t) { return t ? Math.round(n / t * 100) + '%' : '–'; }
 function renderAir(a) {
   if (!a) { $('xAir').innerHTML = '<p class="empty">読めませんでした</p>'; return; }
-  var md = a.made || {}, wn = a.won;
-  var h = '<div class="big"><div>見積台数<b>' + a.madeN + '</b></div><div>成約台数<b>' + (wn ? a.wonN : '—') + '</b></div></div>';
-  h += '<table><tr><th>シリーズ</th><th>見積</th><th>比率</th><th>成約</th><th>比率</th></tr>';
+  var md = a.made || {}, wn = a.won, dn = a.done || {};
+  var h = '<div class="big"><div>見積台数<b>' + a.madeN + '</b></div><div>成約台数<b>' + (wn ? a.wonN : '—') + '</b></div><div>工事台数<b>' + (a.doneN || 0) + '</b></div></div>';
+  h += '<table><tr><th>シリーズ</th><th>見積</th><th>比率</th><th>成約</th><th>比率</th><th>工事</th><th>比率</th></tr>';
   SERIES.forEach(function (k) {
-    var m = md[k] || 0, w = wn ? (wn[k] || 0) : null;
-    if (!m && !w) return;
-    h += '<tr><td>' + k + '</td><td>' + m + '</td><td>' + pct(m, a.madeN) + '</td><td>' + (wn ? w : '—') + '</td><td>' + (wn ? pct(w, a.wonN) : '—') + '</td></tr>';
+    var m = md[k] || 0, w = wn ? (wn[k] || 0) : null, c = dn[k] || 0;
+    if (!m && !w && !c) return;
+    h += '<tr><td>' + k + '</td><td>' + m + '</td><td>' + pct(m, a.madeN) + '</td><td>' + (wn ? w : '—') + '</td><td>' + (wn ? pct(w, a.wonN) : '—') + '</td><td>' + c + '</td><td>' + pct(c, a.doneN || 0) + '</td></tr>';
   });
-  h += '<tr class="sum"><td>合計</td><td>' + a.madeN + '</td><td></td><td>' + (wn ? a.wonN : '—') + '</td><td></td></tr></table>';
+  h += '<tr class="sum"><td>合計</td><td>' + a.madeN + '</td><td></td><td>' + (wn ? a.wonN : '—') + '</td><td></td><td>' + (a.doneN || 0) + '</td><td></td></tr></table>';
   if (!wn) h += '<p class="empty" style="margin-top:6px">成約の記録は8月からです</p>';
-  $('xAir').innerHTML = a.madeN || (wn && a.wonN) ? h : '<p class="empty">この月のエアコンの見積はありません</p>';
+  $('xAir').innerHTML = a.madeN || (wn && a.wonN) || a.doneN ? h : '<p class="empty">この月のエアコンの見積はありません</p>';
 }
 function airTable(id, ms, res, field, from) {
   var tot = {}, all = 0;
@@ -572,6 +573,7 @@ function renderTrend(ms, res) {
   $('actTbl').innerHTML = ah;
   airTable('airMadeTbl', ms, res, 'made', '2026-04');
   airTable('airWonTbl', ms, res, 'won', '2026-08');
+  airTable('airDoneTbl', ms, res, 'done', '2026-04');
   var done = ms.filter(function (m) { return res[m]; }).length;
   $('tNote').textContent = done < ms.length ? '読み込み中… ' + done + ' / ' + ms.length + 'か月' : '2月から今月まで（今月は今日まで）';
 }

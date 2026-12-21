@@ -218,7 +218,7 @@ function dashUpto_(ym) {
   return ym + '-' + ('0' + last).slice(-2);
 }
 function dashMonth_(ym) {
-  var cache = CacheService.getScriptCache(), key = 'dash10_' + ym;
+  var cache = CacheService.getScriptCache(), key = 'dash11_' + ym;
   var hit = cache.get(key); if (hit) return hit;
   var upto = dashUpto_(ym);
   var nv = dashNippoVals_();
@@ -339,13 +339,16 @@ function airUnits_(x) {
   return out;
 }
 function dashAir_(ym) {
-  var E = GRAPH_E_MEMO_ || [], made = {}, won = {}, mt = 0, wt = 0, ok = ym >= '2026-08';
+  var E = GRAPH_E_MEMO_ || [], made = {}, won = {}, done = {}, mt = 0, wt = 0, dt = 0, ok = ym >= '2026-08', upto = dashUpto_(ym);
   E.forEach(function(x) {
     var u = null;
     if (!x.old && x.made.slice(0, 7) === ym) { u = airUnits_(x); u.forEach(function(a) { dashInc_(made, a.series, a.qty); mt += a.qty; }); }
-    if (ok && x.seiyaku.slice(0, 7) === ym) { (u || airUnits_(x)).forEach(function(a) { dashInc_(won, a.series, a.qty); wt += a.qty; }); }
+    if (ok && x.seiyaku.slice(0, 7) === ym) { (u = u || airUnits_(x)).forEach(function(a) { dashInc_(won, a.series, a.qty); wt += a.qty; }); }
+    // 工事台数＝その月に工事・配達した見積（売上と同じ：工事済→工事日→即売日、今日まで）
+    var d = x.old ? '' : (x.sumi || x.koji || (x.sokubai ? x.seiyaku : ''));
+    if (d && d.slice(0, 7) === ym && d <= upto) { (u || airUnits_(x)).forEach(function(a) { dashInc_(done, a.series, a.qty); dt += a.qty; }); }
   });
-  return { made: made, won: ok ? won : null, madeN: mt, wonN: ok ? wt : null };
+  return { made: made, won: ok ? won : null, done: done, madeN: mt, wonN: ok ? wt : null, doneN: dt };
 }
 
 // ===== 二重の日報を消す（写真の列以外がすべて同じ行。先の行を残す。消した行は隠しシートに控える） =====
@@ -369,7 +372,7 @@ function deleteDupNippo_(run) {
       var now = new Date();
       del.forEach(function(d) { bk.appendRow([now, d.row, d.keep].concat(sh.getRange(d.row, 1, 1, w).getValues()[0])); });
       del.slice().sort(function(a, b) { return b.row - a.row; }).forEach(function(d) { sh.deleteRow(d.row); });
-      try { var c = CacheService.getScriptCache(); c.removeAll(del.map(function(d) { return 'dash10_' + d.label.slice(0, 7); })); } catch (e) {}
+      try { var c = CacheService.getScriptCache(); c.removeAll(del.map(function(d) { return 'dash11_' + d.label.slice(0, 7); })); } catch (e) {}
     }
     return JSON.stringify({ run: !!run, count: del.length, rows: del }, null, 1);
   } finally { lock.releaseLock(); }
