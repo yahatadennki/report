@@ -7,7 +7,6 @@
 //   工事＝日報の一人あたり（写真なしの工事は半額・高山は全額）。高山の日報が月10件未満なら、
 //         カレンダーで行った見積（添付の見積書かお客様名で照合）の金額を行った人数で割る
 var GRAPH_LEDGER_CSV = 'https://docs.google.com/spreadsheets/d/1Pqb_DY3utvxKhTCIb4PJ0yNGra3hi1aSyFOHrydmuY0/gviz/tq?tqx=out:csv&sheet=%E5%85%A5%E5%8A%9B';
-var GRAPH_JUCHU_URL = 'https://script.google.com/macros/s/AKfycbybHVTvastbYdcePLc-WxDZtChBKtpcEPF7IYqMX4UPVs1TbfKnIhvnhlIJGtIfK8Y/exec';
 var GRAPH_SKIP = ['在庫確認', '当日急ぎ', '片付け', '日報', '伝票', '準備', '予定あり', '予定有り', 'TEL】', '☎', '電話連絡', '連絡】', '見積り', '見積書', '発注', '入荷', '納期', '休', '会議', '打合せ', 'ミーティング', '朝礼', 'フェア準備', '口座', '買物'];
 
 var GRAPH_CSV_MEMO_ = null; // 1回の実行の中で台帳を何度も取りに行かない
@@ -80,8 +79,7 @@ function dailyGraphData_(ymd, nippoVals) {
   if (!takNippo) {
     var cal = [];
     try {
-      cal = JSON.parse(UrlFetchApp.fetch(GRAPH_JUCHU_URL + '?action=calsum&pin=7860&from=' + ym + '-01&to=' + ymd,
-        { muteHttpExceptions: true }).getContentText());
+      cal = graphCal_(ym + '-01', ymd, ['高山', '伊藤', '服部']);
     } catch (e) { cal = []; }
     var went = {};
     var addWent = function(no, d, st) { var k = no + '|' + d; (went[k] = went[k] || {})[st] = 1; };
@@ -219,7 +217,7 @@ function dashUpto_(ym) {
   return ym + '-' + ('0' + last).slice(-2);
 }
 function dashMonth_(ym) {
-  var cache = CacheService.getScriptCache(), key = 'dash15_' + ym;
+  var cache = CacheService.getScriptCache(), key = 'dash17_' + ym;
   var hit = cache.get(key); if (hit) return hit;
   var upto = dashUpto_(ym);
   var nv = dashNippoVals_();
@@ -375,7 +373,7 @@ function deleteDupNippo_(run) {
       var now = new Date();
       del.forEach(function(d) { bk.appendRow([now, d.row, d.keep].concat(sh.getRange(d.row, 1, 1, w).getValues()[0])); });
       del.slice().sort(function(a, b) { return b.row - a.row; }).forEach(function(d) { sh.deleteRow(d.row); });
-      try { var c = CacheService.getScriptCache(); c.removeAll(del.map(function(d) { return 'dash15_' + d.label.slice(0, 7); })); } catch (e) {}
+      try { var c = CacheService.getScriptCache(); c.removeAll(del.map(function(d) { return 'dash17_' + d.label.slice(0, 7); })); } catch (e) {}
     }
     return JSON.stringify({ run: !!run, count: del.length, rows: del }, null, 1);
   } finally { lock.releaseLock(); }
@@ -401,11 +399,9 @@ function dashGoalSet_(ym, v) {
 function dashWork_(ym) {
   var upto = dashUpto_(ym), E = GRAPH_E_MEMO_ || [], est = {};
   E.forEach(function(x) { est[x.no] = x; });
-  var cal = [];
-  try {
-    cal = JSON.parse(UrlFetchApp.fetch(GRAPH_JUCHU_URL + '?action=calsum&pin=7860&from=' + ym + '-01&to=' + upto,
-      { muteHttpExceptions: true }).getContentText());
-  } catch (e) { cal = []; }
+  var cal = graphCal_(ym + '-01', upto, ['高山', '伊藤', '服部', '会長']);
+  var calErr = cal.filter(function(e) { return e.err; }).map(function(e) { return e.staff; });
+  cal = cal.filter(function(e) { return !e.err; });
   var went = {};
   var add = function(no, d, st) { if (!st) return; var k = no + '|' + d; (went[k] = went[k] || {})[st] = 1; };
   var byDay = {};
@@ -437,5 +433,44 @@ function dashWork_(ym) {
   });
   Object.keys(st).forEach(function(n) { st[n].koji = Math.round(st[n].koji / 1000); st[n].han = Math.round(st[n].han / 1000); });
   none.yen = Math.round(none.yen / 1000);
-  return { staff: st, none: none, sei8: ym >= '2026-08' };
+  return { staff: st, none: none, sei8: ym >= '2026-08', calErr: calErr };
+}
+
+// カレンダーの予定をこのGASが直接読む（公開URLを通さない）。終日の予定は除く。読めない人は {staff, err}
+var GRAPH_CALS_ = { '高山': 'yawata51@gmail.com', '伊藤': 'yahata.itou@gmail.com', '服部': 'yahata.hattori@gmail.com' };
+// 会長はメールアドレスを公開コードに書かず、自分のカレンダー一覧からハッシュで探す
+var GRAPH_KAICHO_HASH_ = '599076b2d0c95fc89d924b243f31795a6d49619fd18f4eb9cf7ec860662170fd';
+function graphKaichoId_() {
+  var token = '';
+  do {
+    var r = Calendar.CalendarList.list({ maxResults: 250, showHidden: true, pageToken: token || undefined });
+    var hit = (r.items || []).filter(function(c) {
+      return Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, String(c.id), Utilities.Charset.UTF_8)
+        .map(function(x) { return ('0' + (x & 255).toString(16)).slice(-2); }).join('') === GRAPH_KAICHO_HASH_;
+    })[0];
+    if (hit) return hit.id;
+    token = r.nextPageToken;
+  } while (token);
+  throw new Error('会長のカレンダーが一覧にありません');
+}
+function graphCal_(from, to, names) {
+  var out = [];
+  names.forEach(function(n) {
+    var token = '', id = GRAPH_CALS_[n];
+    do {
+      var res;
+      try {
+        if (!id) id = graphKaichoId_();
+        res = Calendar.Events.list(id, { timeMin: from + 'T00:00:00+09:00', timeMax: to + 'T23:59:59+09:00',
+          singleEvents: true, orderBy: 'startTime', maxResults: 250, pageToken: token || undefined });
+      } catch (err) { out.push({ staff: n, err: String(err) }); return; }
+      (res.items || []).forEach(function(ev) {
+        if (!ev.start || !ev.start.dateTime) return;
+        out.push({ staff: n, date: ev.start.dateTime.slice(0, 10), title: ev.summary || '',
+          files: (ev.attachments || []).map(function(a) { return { title: a.title || '' }; }) });
+      });
+      token = res.nextPageToken;
+    } while (token);
+  });
+  return out;
 }

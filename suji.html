@@ -473,7 +473,7 @@ function bindTaps(root) {
     el.onclick = function () { var open = box.hidden; if (open && !box.innerHTML) box.innerHTML = dtTable(d); box.hidden = !open; el.classList.toggle('on', open); el.querySelector('.ar').textContent = open ? '▲' : '▼'; };
   });
 }
-var PCOL = { '高山': '#2f6fd6', '服部': '#e08a1e', '伊藤': '#9b1c31', '担当なし': '#c4c9d0' };
+var PCOL = { '高山': '#2f6fd6', '服部': '#e08a1e', '伊藤': '#9b1c31', '会長': '#d93025', '担当なし': '#c4c9d0' };
 function pcol(n) { return PCOL[n] || '#888'; }
 function workNames(w) { var o = ['高山', '服部', '伊藤']; return o.filter(function (n) { return w.staff[n]; }).concat(Object.keys(w.staff).filter(function (n) { return o.indexOf(n) < 0; })); }
 // 会社全体のバー（中を人ごとに色分け）

@@ -308,7 +308,7 @@ function authorize() {
 // ウェブアプリとしてHTMLを配信
 function doGet(e) {
   // 高山・伊藤・服部のカレンダー予定（添付の見積書つき）。集計用・読むだけ
-  if (e && e.parameter && e.parameter.action === 'calsum' && e.parameter.pin === '7860') {
+  if (e && e.parameter && e.parameter.action === 'calsum' && calKeyOk_(e.parameter.pin)) {
     const cals = [['高山', 'yawata51@gmail.com'], ['伊藤', 'yahata.itou@gmail.com'], ['服部', 'yahata.hattori@gmail.com']];
     const from = e.parameter.from + 'T00:00:00+09:00', to = e.parameter.to + 'T23:59:59+09:00';
     const out = [];
@@ -807,4 +807,11 @@ function saveOrderData(data) {
     console.log('エラー発生: ' + err.toString());
     return { success: false, error: err.toString() };
   }
+}
+
+// calsum の合言葉。公開リポジトリなのでハッシュだけ置く（本体は GitHub Secrets の JISSEKI_PIN）
+var CAL_KEY_HASH_ = '5aff851e6f8891264057d95a36e046cef137e370a58b4eeda3bd45cdc1333eb8';
+function calKeyOk_(p) {
+  return Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, String(p || ''), Utilities.Charset.UTF_8)
+    .map(function(x) { return ('0' + (x & 255).toString(16)).slice(-2); }).join('') === CAL_KEY_HASH_;
 }
