@@ -43,8 +43,9 @@ function dailyGraphData_(ymd, nippoVals) {
     var date = graphYmd_(r[1]), sokubai = r[8] === 'sokubai';
     var x = { no: no, cust: graphNameKey_(r[2]), total: graphYen_(r[4]), tan: graphWho_(r[9]),
       made: graphYmd_(r[22]) || date, koji: graphYmd_(r[11]), sumi: graphYmd_(r[21]),
-      seiyaku: graphYmd_(r[23]) || graphYmd_(r[21]) || graphYmd_(r[11]) || (sokubai ? date : ''), sokubai: sokubai, kenmei: String(r[3] || '').trim() };
-    x.items = r[5]; x.name = String(r[2] || '').trim(); x.seiDate = graphYmd_(r[23]); est[no] = x; E.push(x);
+      seiyaku: graphYmd_(r[23]) || graphYmd_(r[11]) || graphYmd_(r[21]) || (sokubai ? date : ''), sokubai: sokubai, kenmei: String(r[3] || '').trim() };
+    x.items = r[5]; x.name = String(r[2] || '').trim(); x.seiDate = graphYmd_(r[23]);
+    if (/^キャンセル/.test(String(r[26] || '').trim())) { x.cancel = true; x.seiyaku = ''; x.seiDate = ''; x.koji = ''; x.sumi = ''; } est[no] = x; E.push(x);
   });
   // 作り直し：同じ人・同じ月・同じお客様・同じ件名の見積は1件だけ数える（成約したもの→無ければ最後のもの）。実績と同じ
   var grp = {};
@@ -59,7 +60,7 @@ function dailyGraphData_(ymd, nippoVals) {
     var m = byD[x.made];
     if (m && !x.sokubai && !x.old) { if (x.tan === '高山') m.tak += x.total / 1000; else if (x.tan === '伊藤') m.ito += x.total / 1000; }
     var s = byD[x.seiyaku];
-    if (s) s.sei += x.total / 1000;
+    if (s && !x.old) s.sei += x.total / 1000;
   });
 
   // 日報（工事）
@@ -218,7 +219,7 @@ function dashUpto_(ym) {
   return ym + '-' + ('0' + last).slice(-2);
 }
 function dashMonth_(ym) {
-  var cache = CacheService.getScriptCache(), key = 'dash11_' + ym;
+  var cache = CacheService.getScriptCache(), key = 'dash15_' + ym;
   var hit = cache.get(key); if (hit) return hit;
   var upto = dashUpto_(ym);
   var nv = dashNippoVals_();
@@ -283,15 +284,17 @@ function dashExtra_(ym, nippoVals) {
     });
     out.juchu = j;
   } catch (e) { out.juchuErr = String(e); }
+  // 人ごとの実績＝工事・配達（カレンダーの担当者・2人なら半分）＋販売（成約した見積の担当者に全額）
+  try { out.work = dashWork_(ym); } catch (e) { out.workErr = String(e); }
   // エアコン（見積台数＝その月に作った見積・作り直しは1件／成約台数＝その月に成約。成約は8月から）
   try { out.air = dashAir_(ym); } catch (e) { out.airErr = String(e); }
-  // 売上＝その月に工事・配達した見積の合計（工事済→工事日。その場販売は販売日）。今日より先の工事日は入れない
+  // 売上＝その月に工事・配達した見積の合計（工事日→工事済。その場販売は販売日。工事済は「工事おわり」をまとめて押した日なので後回し）。今日より先の工事日は入れない
   try {
     var upto = dashUpto_(ym), u = 0, un = 0, ul = [], tl = [];
     (GRAPH_E_MEMO_ || []).forEach(function(x) { if (!x.old && !x.sokubai && x.tan === '高山' && x.made.slice(0, 7) === ym && x.made <= upto) tl.push([x.made, x.name, x.kenmei, x.total]); });
     (GRAPH_E_MEMO_ || []).forEach(function(x) {
       if (x.old) return;
-      var d = x.sumi || x.koji || (x.sokubai ? x.seiyaku : '');
+      var d = x.koji || x.sumi || (x.sokubai ? x.seiyaku : '');
       if (d && d.slice(0, 7) === ym && d <= upto) { u += x.total; un++; ul.push([d, x.name, x.kenmei, x.total]); }
     });
     out.uriage = { sen: Math.round(u / 1000), n: un, list: ul, takList: tl };
@@ -345,7 +348,7 @@ function dashAir_(ym) {
     if (!x.old && x.made.slice(0, 7) === ym) { u = airUnits_(x); u.forEach(function(a) { dashInc_(made, a.series, a.qty); mt += a.qty; }); }
     if (ok && x.seiyaku.slice(0, 7) === ym) { (u = u || airUnits_(x)).forEach(function(a) { dashInc_(won, a.series, a.qty); wt += a.qty; }); }
     // 工事台数＝その月に工事・配達した見積（売上と同じ：工事済→工事日→即売日、今日まで）
-    var d = x.old ? '' : (x.sumi || x.koji || (x.sokubai ? x.seiyaku : ''));
+    var d = x.old ? '' : (x.koji || x.sumi || (x.sokubai ? x.seiyaku : ''));
     if (d && d.slice(0, 7) === ym && d <= upto) { (u || airUnits_(x)).forEach(function(a) { dashInc_(done, a.series, a.qty); dt += a.qty; }); }
   });
   return { made: made, won: ok ? won : null, done: done, madeN: mt, wonN: ok ? wt : null, doneN: dt };
@@ -372,7 +375,7 @@ function deleteDupNippo_(run) {
       var now = new Date();
       del.forEach(function(d) { bk.appendRow([now, d.row, d.keep].concat(sh.getRange(d.row, 1, 1, w).getValues()[0])); });
       del.slice().sort(function(a, b) { return b.row - a.row; }).forEach(function(d) { sh.deleteRow(d.row); });
-      try { var c = CacheService.getScriptCache(); c.removeAll(del.map(function(d) { return 'dash11_' + d.label.slice(0, 7); })); } catch (e) {}
+      try { var c = CacheService.getScriptCache(); c.removeAll(del.map(function(d) { return 'dash15_' + d.label.slice(0, 7); })); } catch (e) {}
     }
     return JSON.stringify({ run: !!run, count: del.length, rows: del }, null, 1);
   } finally { lock.releaseLock(); }
@@ -388,4 +391,51 @@ function dashGoalSet_(ym, v) {
   var p = PropertiesService.getScriptProperties();
   p.setProperty('DASH_GOAL_' + ym, String(v)); p.setProperty('DASH_GOAL_DEFAULT', String(v));
   return v;
+}
+
+// ===== 人ごとの実績（2026-12-21 オーナー決定） =====
+// 工事・配達＝その月に工事・配達した見積（売上と同じ日付：工事済→工事日、今日まで。その場販売は除く）。
+//   やった人＝その日のカレンダーの担当者（予定に見積書が付いている／予定名とお客様名が合う）。2人なら半分ずつ。
+//   カレンダーで見つからないものは「担当わからず」に出す
+// 販売＝成約した見積（成約日→工事済→工事日。その場販売は販売日）を担当者1人に全額。キャンセルは除く
+function dashWork_(ym) {
+  var upto = dashUpto_(ym), E = GRAPH_E_MEMO_ || [], est = {};
+  E.forEach(function(x) { est[x.no] = x; });
+  var cal = [];
+  try {
+    cal = JSON.parse(UrlFetchApp.fetch(GRAPH_JUCHU_URL + '?action=calsum&pin=7860&from=' + ym + '-01&to=' + upto,
+      { muteHttpExceptions: true }).getContentText());
+  } catch (e) { cal = []; }
+  var went = {};
+  var add = function(no, d, st) { if (!st) return; var k = no + '|' + d; (went[k] = went[k] || {})[st] = 1; };
+  var byDay = {};
+  E.forEach(function(x) { [x.koji, x.sumi].forEach(function(d) { if (d && d.slice(0, 7) === ym) (byDay[d] = byDay[d] || []).push(x); }); });
+  cal.forEach(function(e) {
+    (e.files || []).forEach(function(f) { var m = String(f.title).match(/^(\d{6}-\d{6})/); if (m) add(m[1], e.date, e.staff); });
+    if (GRAPH_SKIP.some(function(w) { return String(e.title).indexOf(w) >= 0; })) return;
+    var k = graphNameKey_(e.title); if (k.length < 2) return;
+    (byDay[e.date] || []).forEach(function(x) {
+      if (x.cust.length >= 2 && (k.indexOf(x.cust) >= 0 || x.cust.indexOf(k) >= 0)) add(x.no, e.date, e.staff);
+    });
+  });
+  var st = {}, none = { yen: 0, n: 0, list: [] };
+  var P = function(n) { return st[n] = st[n] || { koji: 0, kojiN: 0, kojiList: [], han: 0, hanN: 0, hanList: [] }; };
+  E.forEach(function(x) {
+    if (x.old || x.cancel) return;
+    // 工事・配達
+    var d = x.koji || x.sumi;
+    if (!x.sokubai && d && d.slice(0, 7) === ym && d <= upto) {
+      var set = {};
+      [x.koji, x.sumi].forEach(function(dd) { var s = dd && went[x.no + '|' + dd]; if (s) Object.keys(s).forEach(function(n) { set[n] = 1; }); });
+      var who = Object.keys(set);
+      if (who.length) who.forEach(function(n) { var p = P(n), y = x.total / who.length; p.koji += y; p.kojiN++; p.kojiList.push([d, x.name, x.kenmei + (who.length > 1 ? '（' + who.join('・') + '）' : ''), Math.round(y)]); });
+      else { none.yen += x.total; none.n++; none.list.push([d, x.name, x.kenmei, x.total]); }
+    }
+    // 販売
+    var s0 = x.seiyaku;
+    if (s0 && s0.slice(0, 7) === ym && s0 <= upto) { var q = P(x.tan || '担当なし'); q.han += x.total; q.hanN++; q.hanList.push([s0, x.name, x.kenmei, x.total]); }
+  });
+  Object.keys(st).forEach(function(n) { st[n].koji = Math.round(st[n].koji / 1000); st[n].han = Math.round(st[n].han / 1000); });
+  none.yen = Math.round(none.yen / 1000);
+  return { staff: st, none: none, sei8: ym >= '2026-08' };
 }

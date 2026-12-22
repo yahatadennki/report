@@ -43,6 +43,15 @@
   .goal .top span { color: var(--sub); font-size: 12px; }
   .bar { height: 12px; background: #edf0f4; border-radius: 6px; overflow: hidden; }
   .bar div { height: 100%; border-radius: 6px; }
+  .sbar { position: relative; display: flex; height: 14px; background: #edf0f4; border-radius: 7px; overflow: visible; }
+  .sbar > div { height: 100%; }
+  .sbar > div:first-child { border-radius: 7px 0 0 7px; }
+  .sbar .lv { position: absolute; top: -3px; bottom: -3px; width: 0; border-left: 2px dashed #555; }
+  .sbar .lv span { position: absolute; top: -15px; left: -14px; font-size: 10px; color: var(--sub); white-space: nowrap; }
+  .wsub { font-size: 12px; color: var(--sub); margin: 2px 0 0; }
+  .wsec { margin: 4px 0 14px; }
+  .wsec h3 { font-size: 13px; margin: 0 0 4px; color: var(--ink); }
+  .goal.lvs { margin-top: 22px; }
   table { width: 100%; border-collapse: collapse; font-size: 13px; font-variant-numeric: tabular-nums; }
   th, td { white-space: nowrap; padding: 5px 6px; text-align: right; border-bottom: 1px solid var(--line); }
   th:first-child, td:first-child { text-align: left; }
@@ -158,7 +167,7 @@
         <div class="chartbox"><canvas id="cSei"></canvas></div>
       </div>
       <div class="card" id="goalCard">
-        <h2>目標の進み具合</h2>
+        <h2>人ごとの実績と目標</h2>
         <div id="goals"></div>
       </div>
       <div class="card"><h2>❄ エアコン（台）</h2><div id="xAir"></div></div>
@@ -347,16 +356,9 @@ function showMonth(ym, j) {
   comboChart('cEst', labels, col(1), col(2), css('--tak'), css('--ito'), '高山', '伊藤', 12000);
   comboChart('cSei', labels, col(3), col(4), css('--sei'), css('--koji'), '成約', '工事', 8000);
 
-  // 目標
-  var g = (j.staff || []).map(function (s) {
-    var lv = s.levels || [], top = lv[lv.length - 1] || 1;
-    var next = lv.filter(function (x) { return x > s.value; })[0];
-    var w = Math.min(100, s.value / top * 100);
-    return '<div class="goal"><div class="top"><b>' + s.mark + ' ' + s.name + '</b><span>' + fmt(s.value) + ' / ' +
-      lv.map(fmt).join('・') + (s.unit || '') + (next ? '（あと' + fmt(next - s.value) + '）' : '（達成）') + '</span></div>' +
-      '<div class="bar"><div style="width:' + w + '%;background:' + (s.color || '#2e9d57') + '"></div></div></div>';
-  }).join('');
-  $('goals').innerHTML = g || '<p style="color:var(--sub);font-size:13px;margin:0">この月の目標データはありません</p>';
+  // 人ごとの実績と目標
+  DT = {};
+  renderWork(j);
 
   // 日ごとの表
   var h = '<tr><th>日</th><th>見積 高山</th><th>見積 伊藤</th><th>成約</th><th>工事</th></tr>';
@@ -414,19 +416,22 @@ function renderExtra(x) {
   x = x || {};
   renderAir(x.air);
   // 業務日報
-  var g = x.gyomu || {}, names = Object.keys(g).sort(function (a, b) { return g[b].n - g[a].n; });
+  var g = x.gyomu || {}, wst = (x.work && x.work.staff) || {};
+  Object.keys(wst).forEach(function (n) { if (n !== '担当なし' && !g[n] && (wst[n].koji || wst[n].han)) g[n] = { n: 0, kind: {}, sen: 0, noPhoto: 0, days: 0, none: true }; });
+  var names = Object.keys(g).sort(function (a, b) { return g[b].n - g[a].n; });
   if (!names.length) $('xGyomu').innerHTML = '<p class="empty">' + (x.gyomuErr ? '読めませんでした' : 'この月の日報はありません') + '</p>';
   else {
     var others = {}; names.forEach(function (n) { Object.keys(g[n].kind).forEach(function (k) { if (KINDS.indexOf(k) < 0) others[k] = 1; }); });
     var cols = KINDS.concat(Object.keys(others));
     cols = cols.filter(function (k) { return names.some(function (n) { return g[n].kind[k]; }); });
-    var h = '<div class="tblwrap"><table><tr><th>人</th><th>件数</th><th>出た日</th>' + cols.map(function (k) { return '<th>' + esc(k.replace('お困りごと対応', 'お困り')) + '</th>'; }).join('') + '<th>金額<br>千円</th><th>写真<br>なし工事</th></tr>';
+    var h = '<div class="tblwrap"><table><tr><th>人</th><th>件数</th><th>出た日</th>' + cols.map(function (k) { return '<th>' + esc(k.replace('お困りごと対応', 'お困り')) + '</th>'; }).join('') + '<th>工事・<br>配達</th><th>販売</th><th>合計<br>千円</th><th>写真<br>なし工事</th></tr>';
     names.forEach(function (n) {
       var p = g[n];
-      h += '<tr><td>' + esc(n) + '</td><td>' + p.n + '</td><td>' + p.days + '</td>' + cols.map(function (k) { return '<td>' + (p.kind[k] || '') + '</td>'; }).join('') +
-        '<td>' + fmt(p.sen) + '</td><td' + (p.noPhoto ? ' style="color:#b3261e;font-weight:700"' : '') + '>' + (p.noPhoto || '') + '</td></tr>';
+      var ww = wst[n] || { koji: 0, han: 0 };
+      h += '<tr><td>' + esc(n) + '</td><td>' + (p.none ? '—' : p.n) + '</td><td>' + (p.none ? '—' : p.days) + '</td>' + cols.map(function (k) { return '<td>' + (p.kind[k] || '') + '</td>'; }).join('') +
+        '<td>' + fmt(ww.koji) + '</td><td>' + fmt(ww.han) + '</td><td><b>' + fmt(ww.koji + ww.han) + '</b></td><td' + (p.noPhoto ? ' style="color:#b3261e;font-weight:700"' : '') + '>' + (p.noPhoto || '') + '</td></tr>';
     });
-    $('xGyomu').innerHTML = h + '</table></div>' + (g['高山'] ? '' : '<p class="empty" style="margin-top:6px">高山は日報が無い月はここに出ません（工事の数字はカレンダーで数えています）</p>');
+    $('xGyomu').innerHTML = h + '</table></div>' + '<p class="empty" style="margin-top:6px">件数は日報から（—＝日報なし）。金額は工事・配達＝カレンダーの担当者（2人なら半分）、販売＝成約した見積の担当者</p>';
   }
   // ひまわり
   var hm = (x.himawari || {}).staff || {}, hn = Object.keys(hm);
@@ -461,6 +466,52 @@ function renderExtra(x) {
 // ---------- 1番上：売上と目標・高山の見積・服部の工事 ----------
 var lastJ = null;
 var DT = {};
+function bindTaps(root) {
+  Array.prototype.forEach.call(root.querySelectorAll('.tap'), function (el) {
+    var k = el.getAttribute('data-dt'), box = $('dt_' + k), d = DT[k];
+    if (!d || !box) { el.classList.remove('tap'); var a = el.querySelector('.ar'); if (a) a.remove(); return; }
+    el.onclick = function () { var open = box.hidden; if (open && !box.innerHTML) box.innerHTML = dtTable(d); box.hidden = !open; el.classList.toggle('on', open); el.querySelector('.ar').textContent = open ? '▲' : '▼'; };
+  });
+}
+var PCOL = { '高山': '#2f6fd6', '服部': '#e08a1e', '伊藤': '#9b1c31', '担当なし': '#c4c9d0' };
+function pcol(n) { return PCOL[n] || '#888'; }
+function workNames(w) { var o = ['高山', '服部', '伊藤']; return o.filter(function (n) { return w.staff[n]; }).concat(Object.keys(w.staff).filter(function (n) { return o.indexOf(n) < 0; })); }
+// 会社全体のバー（中を人ごとに色分け）
+function compBar(title, parts, key) {
+  var all = parts.reduce(function (a, p) { return a + p.v; }, 0);
+  var h = '<div class="wsec"><h3>' + title + ' <b>' + fmt(all) + '</b><small style="font-weight:400;color:var(--sub)">千円</small></h3><div class="sbar">' +
+    parts.map(function (p) { return p.v > 0 ? '<div style="width:' + (p.v / (all || 1) * 100) + '%;background:' + p.c + '"></div>' : ''; }).join('') + '</div><div class="legend2">';
+  parts.forEach(function (p) {
+    if (!p.v && !p.n) return;
+    DT[key + p.k] = p.list ? { list: p.list, dl: p.dl } : null;
+    h += '<div class="tap" data-dt="' + key + p.k + '"><i style="background:' + p.c + '"></i>' + p.label + '<b>' + fmt(p.v) + '</b>千円<small>' + (all ? Math.round(p.v / all * 100) : 0) + '%・' + p.n + '件</small><span class="ar">▼</span></div><div class="dtl" id="dt_' + key + p.k + '" hidden></div>';
+  });
+  return h + '</div></div>';
+}
+function renderWork(j) {
+  var w = j.extra && j.extra.work;
+  if (!w) { $('goals').innerHTML = '<p class="empty">' + (j.extra && j.extra.workErr ? '読めませんでした' : 'この月のデータはありません') + '</p>'; return; }
+  var names = workNames(w), h = '';
+  h += compBar('今月の成約', names.map(function (n) { var p = w.staff[n]; return { k: 'h' + n, label: n, v: p.han, n: p.hanN, c: pcol(n), list: p.hanList, dl: '成約日' }; }), 'wh_');
+  h += compBar('工事・配達', names.map(function (n) { var p = w.staff[n]; return { k: 'k' + n, label: n, v: p.koji, n: p.kojiN, c: pcol(n), list: p.kojiList, dl: '工事日' }; }).concat(w.none.n ? [{ k: 'none', label: '担当わからず', v: w.none.yen, n: w.none.n, c: '#c4c9d0', list: w.none.list, dl: '工事日' }] : []), 'wk_');
+  if (w.none.n) h += '<p class="wsub" style="margin-top:-8px;margin-bottom:12px">担当わからず＝その日のカレンダーに見積書が付いていない／予定名とお客様名が合わない工事</p>';
+  // 人ごと：工事・配達（緑）＋販売（赤）
+  var goals = {}; (j.staff || []).forEach(function (s) { goals[s.name] = s; });
+  var mx = Math.max.apply(null, names.filter(function (n) { return n !== '担当なし'; }).map(function (n) { return w.staff[n].koji + w.staff[n].han; }).concat([1]));
+  names.forEach(function (n) {
+    if (n === '担当なし') return;
+    var p = w.staff[n], tot = p.koji + p.han, gs = goals[n], lv = (gs && gs.levels) || [], top = lv.length ? Math.max(lv[lv.length - 1], tot) : mx;
+    var next = lv.filter(function (x) { return x > tot; })[0];
+    h += '<div class="goal' + (lv.length ? ' lvs' : '') + '"><div class="top"><b>' + (gs && gs.mark ? gs.mark + ' ' : '') + esc(n) + ' <span style="color:var(--ink);font-size:14px">' + fmt(tot) + '千円</span></b><span>' +
+      (lv.length ? '目標 ' + lv.map(fmt).join('・') + '千円' + (next ? '（あと' + fmt(next - tot) + '）' : '（達成）') : '') + '</span></div>' +
+      '<div class="sbar"><div style="width:' + (p.koji / top * 100) + '%;background:var(--koji)"></div><div style="width:' + (p.han / top * 100) + '%;background:var(--sei)"></div>' +
+      lv.map(function (x) { return '<div class="lv" style="left:' + (x / top * 100) + '%"><span>' + fmt(x) + '</span></div>'; }).join('') + '</div>' +
+      '<p class="wsub"><i style="display:inline-block;width:9px;height:9px;border-radius:2px;background:var(--koji)"></i> 工事・配達 ' + fmt(p.koji) + '　<i style="display:inline-block;width:9px;height:9px;border-radius:2px;background:var(--sei)"></i> 販売 ' + fmt(p.han) + '</p></div>';
+  });
+  h += '<p class="wsub">工事・配達＝カレンダーの担当者で数える（2人なら半分）。販売＝成約した見積の担当者に全額' + (w.sei8 ? '' : '（成約の記録は8月から）') + '。キャンセルは除く。足すのは人ごとだけで、上の会社全体では足していません</p>';
+  $('goals').innerHTML = h;
+  bindTaps($('goals'));
+}
 function esc(t) { return String(t == null ? '' : t).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
 function dtTable(d) {
   var L = d.list.slice().sort(function (a, b) { return a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0; });
@@ -470,7 +521,6 @@ function dtTable(d) {
   return h + '<tr><th colspan="3">合計 ' + L.length + '件</th><th class="n">' + Math.round(sum).toLocaleString() + '</th></tr></table>';
 }
 function renderTop(ym, j) {
-  DT = {};
   lastJ = j;
   var u = (j.extra && j.extra.uriage) || null, goal = j.goal || 0, uri = u ? u.sen : 0;
   var now = nowYm(), cur = ym === now;
@@ -519,19 +569,15 @@ function renderTop(ym, j) {
   // 高山の見積・服部の工事
   var t = [0, 0, 0]; j.days.forEach(function (r) { t[1] += r[1]; t[2] += r[2]; });
   var est = t[1] + t[2];
-  var hat = (j.staff || []).filter(function (s) { return s.name === '服部'; })[0];
-  var hv = hat ? hat.value : 0;
+  var wk = (j.extra && j.extra.work) || null, hw = wk && wk.staff['服部'];
+  var hv = hw ? hw.koji : 0;
   DT.tak = u && u.takList ? { list: u.takList, dl: '作った日' } : null;
-  DT.hat = u && u.hatList ? { list: u.hatList, dl: '日報の日', h2: '現場', h3: '作業' } : null;
+  DT.hat = hw ? { list: hw.kojiList, dl: '工事日' } : null;
   h += '<div class="two"><div class="tap" data-dt="tak"><span>高山の見積 <span class="ar">▼</span></span><b>' + fmt(t[1]) + '<small style="font-size:12px;font-weight:400;color:var(--sub)">千円</small></b><span>見積全体の ' + (est ? Math.round(t[1] / est * 100) + '%' : '–') + '</span></div>' +
-    '<div class="tap" data-dt="hat"><span>服部の工事 <span class="ar">▼</span></span><b>' + fmt(hv) + '<small style="font-size:12px;font-weight:400;color:var(--sub)">千円</small></b><span>売上の ' + (uri ? Math.round(hv / uri * 100) + '%' : '–') + '（2人工事は半分）</span></div></div><div class="dtl" id="dt_tak" hidden></div><div class="dtl" id="dt_hat" hidden></div>';
+    '<div class="tap" data-dt="hat"><span>服部の工事・配達 <span class="ar">▼</span></span><b>' + fmt(hv) + '<small style="font-size:12px;font-weight:400;color:var(--sub)">千円</small></b><span>売上の ' + (uri ? Math.round(hv / uri * 100) + '%' : '–') + '（カレンダー・2人は半分）</span></div></div><div class="dtl" id="dt_tak" hidden></div><div class="dtl" id="dt_hat" hidden></div>';
   $('topCard').style.setProperty('--st', st);
   $('topCard').innerHTML = h;
-  Array.prototype.forEach.call($('topCard').querySelectorAll('.tap'), function (el) {
-    var k = el.getAttribute('data-dt'), box = $('dt_' + k), d = DT[k];
-    if (!d) { el.classList.remove('tap'); var a = el.querySelector('.ar'); if (a) a.remove(); return; }
-    el.onclick = function () { var open = box.hidden; if (open && !box.innerHTML) box.innerHTML = dtTable(d); box.hidden = !open; el.classList.toggle('on', open); el.querySelector('.ar').textContent = open ? '▲' : '▼'; };
-  });
+  bindTaps($('topCard'));
   if ($('goalEdit')) $('goalEdit').onclick = function () { $('goalBox').hidden = false; $('goalIn').focus(); };
   if ($('goalSave')) $('goalSave').onclick = function () {
     var v = Math.round(Number($('goalIn').value));

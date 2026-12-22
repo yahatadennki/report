@@ -36,7 +36,7 @@ csv(fs.readFileSync(S + 'ledger.csv', 'utf8')).slice(1).forEach(r => {
   if (!no || r[8] === 'invoice') return;
   const date = ymd(r[1]), sokubai = r[8] === 'sokubai';
   est[no] = { no, cust: nameKey(r[2]), custName: String(r[2] || '').trim(), total: yen(r[4]), tan: who(r[9]) || '空欄', made: ymd(r[22]) || date, koji: ymd(r[11]), sumi: ymd(r[21]),
-    seiyaku: ymd(r[23]) || ymd(r[21]) || ymd(r[11]) || (sokubai ? date : ''), sokubai, kenmei: String(r[3] || '').trim() };
+    seiyaku: ymd(r[23]) || ymd(r[11]) || ymd(r[21]) || (sokubai ? date : ''), sokubai, kenmei: String(r[3] || '').trim() };
   try { items[no] = JSON.parse(r[5] || '[]'); } catch (e) { items[no] = []; }
 });
 const E = Object.values(est);
