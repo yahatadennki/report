@@ -46,40 +46,6 @@ var MK_ROLE = {
   '伊藤': 'service'     // サービススタッフ（売上 3,000/6,000/8,000/10,000）
 };
 
-/**
- * 販売手当（旧 +ALPHA）：工事スタッフが自分で販売したとき（ランクとは別の手当）
- *   工事スタッフは売るとき見積も自分で作る（担当者＝本人）。台帳で担当者が工事スタッフ・成約日がその月の見積の
- *   合計金額（税込）× 率 を手当にする。台帳は読むだけ（tkEstimates_ を使う）。
- *   率は給与のランク（4月・10月に判定したもの）で決まる：VOLT 1%／KILOVOLT以上 5%
- *   ★判定でランクが変わったら payRank を直す
- */
-var MK_ALPHA = {
-  staff: ['服部'],
-  rates: { VOLT: 0.01, KILOVOLT: 0.05, MEGAVOLT: 0.05 },
-  payRank: { '服部': 'VOLT' }
-};
-function mkAlphaRate_(name) { return MK_ALPHA.rates[MK_ALPHA.payRank[name] || 'VOLT']; }
-
-function mkAlpha_(ym) {
-  var out = {};
-  var ests = [];
-  try { ests = tkEstimates_(); } catch (e) { return out; }
-  ests.forEach(function (e) {
-    if (!e.seiyaku || e.seiyaku.slice(0, 7) !== ym) return;
-    var who = MK_ALPHA.staff.filter(function (n) { return e.tan.indexOf(n) === 0; })[0];
-    if (!who) return;
-    if (!out[who]) out[who] = { sales: 0, n: 0, list: [] };
-    out[who].sales += e.total;
-    out[who].n++;
-    out[who].list.push({ cust: e.cust, total: e.total, date: e.seiyaku });
-  });
-  Object.keys(out).forEach(function (k) {
-    out[k].payRank = MK_ALPHA.payRank[k] || 'VOLT';
-    out[k].rate = mkAlphaRate_(k);
-    out[k].pay = Math.floor(out[k].sales * out[k].rate);
-  });
-  return out;
-}
 
 /* 段の基準（KILOVOLTから上）。levels が無ければ step・top の2段 */
 function mkLevels_(goal) { return goal.levels || [goal.step, goal.top]; }
@@ -152,9 +118,6 @@ function 目標の達成状況(ym) {
     });
   }
 
-  /* +ALPHA（工事スタッフの販売）。日報が無くても出す */
-  var alpha = mkAlpha_(ym);
-  Object.keys(alpha).forEach(function (k) { pick(k); });
 
   /* ランクを付ける。全員売上で見る（見込みは1件50千円で足す） */
   var staff = order.map(function(st) {
@@ -198,8 +161,7 @@ function 目標の達成状況(ym) {
       nextRank: nx.rank,
       levels: mkLevels_(goal),
       nextRest: nx.rest,
-      pct: Math.min(100, Math.round(val / goal.top * 100)),
-      alpha: alpha[t.name] || null      // +ALPHA { sales, n, pay, list }
+      pct: Math.min(100, Math.round(val / goal.top * 100))
     };
   });
 
@@ -210,7 +172,7 @@ function 目標の達成状況(ym) {
     return b.pct - a.pct;
   });
 
-  return { ym: ym, goal: MK_GOAL, alphaRates: MK_ALPHA.rates, staff: staff };
+  return { ym: ym, goal: MK_GOAL, staff: staff };
 }
 
 /* 画面用（mokuhyou.html から google.script.run で呼ぶ） */
