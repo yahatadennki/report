@@ -6,6 +6,8 @@ on:
   schedule:
     - cron: '13 21,0,3,6,9,12 * * *'
   workflow_dispatch:
+  push:
+    paths: ['tools/fetch-jisseki.mjs']
 permissions:
   contents: write
 concurrency:

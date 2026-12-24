@@ -6,7 +6,29 @@
 //   成約＝成約日→工事済→工事日（即売は見積の日）
 //   工事＝日報の一人あたり（写真なしの工事は半額・高山は全額）。高山の日報が月10件未満なら、
 //         カレンダーで行った見積（添付の見積書かお客様名で照合）の金額を行った人数で割る
-var GRAPH_LEDGER_CSV = 'https://docs.google.com/spreadsheets/d/1Pqb_DY3utvxKhTCIb4PJ0yNGra3hi1aSyFOHrydmuY0/gviz/tq?tqx=out:csv&sheet=%E5%85%A5%E5%8A%9B';
+// 台帳は店のアカウントで直接読む（リンク共有に頼らない。共有を閉じても動く）2026-12-24
+function graphLedgerRows_() {
+  var sh = SpreadsheetApp.openById(CUSTOMER_MASTER_SS_ID).getSheetByName('入力');
+  return sh.getRange(1, 1, sh.getLastRow(), sh.getLastColumn()).getDisplayValues();
+}
+// 実績（jisseki.html）の自動更新に渡すデータ。合言葉（GitHub Secrets の JISSEKI_PIN）が要る。
+// 使う列だけ残し、電話・住所などは空にして渡す
+var JISDATA_KEY_HASH = '5aff851e6f8891264057d95a36e046cef137e370a58b4eeda3bd45cdc1333eb8';
+function jisData_(p) {
+  var h = Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, String(p.pin || ''), Utilities.Charset.UTF_8)
+    .map(function(x) { return ('0' + (x & 255).toString(16)).slice(-2); }).join('');
+  if (h !== JISDATA_KEY_HASH) return { error: 'pin' };
+  var rows, keep;
+  if (p.what === 'ledger') {
+    rows = graphLedgerRows_(); keep = [0, 1, 2, 3, 4, 5, 8, 9, 11, 21, 22, 23, 26];
+  } else if (p.what === 'gyomu') {
+    var ss = SpreadsheetApp.getActiveSpreadsheet(), sh = ss.getSheetByName('日報') || ss.getSheets()[0];
+    rows = sh.getRange(1, 1, sh.getLastRow(), Math.min(22, sh.getLastColumn())).getDisplayValues(); keep = [0, 1, 2, 4, 12, 20];
+    // 担当の列が1つ右にずれた古い行をそろえる
+    rows = rows.map(function(r) { return (!r[1] && r[2]) ? [r[0]].concat(r.slice(2)) : r; });
+  } else return { error: 'what' };
+  return rows.map(function(r) { return r.map(function(v, i) { return keep.indexOf(i) >= 0 ? v : ''; }); });
+}
 var GRAPH_SKIP = ['在庫確認', '当日急ぎ', '片付け', '日報', '伝票', '準備', '予定あり', '予定有り', 'TEL】', '☎', '電話連絡', '連絡】', '見積り', '見積書', '発注', '入荷', '納期', '休', '会議', '打合せ', 'ミーティング', '朝礼', 'フェア準備', '口座', '買物'];
 
 var GRAPH_CSV_MEMO_ = null; // 1回の実行の中で台帳を何度も取りに行かない
@@ -33,8 +55,8 @@ function dailyGraphData_(ymd, nippoVals) {
   var byD = {}; days.forEach(function(x) { byD[x.d] = x; });
 
   // 見積台帳
-  var csv = GRAPH_CSV_MEMO_ || (GRAPH_CSV_MEMO_ = UrlFetchApp.fetch(GRAPH_LEDGER_CSV, { muteHttpExceptions: true }).getContentText());
-  var rows = Utilities.parseCsv(csv).slice(1);
+  var csv = GRAPH_CSV_MEMO_ || (GRAPH_CSV_MEMO_ = graphLedgerRows_());
+  var rows = csv.slice(1);
   var E = [], est = {};
   rows.forEach(function(r) {
     var no = String(r[0] || '').trim();
@@ -217,7 +239,7 @@ function dashUpto_(ym) {
   return ym + '-' + ('0' + last).slice(-2);
 }
 function dashMonth_(ym) {
-  var cache = CacheService.getScriptCache(), key = 'dash17_' + ym;
+  var cache = CacheService.getScriptCache(), key = 'dash18_' + ym;
   var hit = cache.get(key); if (hit) return hit;
   var upto = dashUpto_(ym);
   var nv = dashNippoVals_();
@@ -373,7 +395,7 @@ function deleteDupNippo_(run) {
       var now = new Date();
       del.forEach(function(d) { bk.appendRow([now, d.row, d.keep].concat(sh.getRange(d.row, 1, 1, w).getValues()[0])); });
       del.slice().sort(function(a, b) { return b.row - a.row; }).forEach(function(d) { sh.deleteRow(d.row); });
-      try { var c = CacheService.getScriptCache(); c.removeAll(del.map(function(d) { return 'dash17_' + d.label.slice(0, 7); })); } catch (e) {}
+      try { var c = CacheService.getScriptCache(); c.removeAll(del.map(function(d) { return 'dash18_' + d.label.slice(0, 7); })); } catch (e) {}
     }
     return JSON.stringify({ run: !!run, count: del.length, rows: del }, null, 1);
   } finally { lock.releaseLock(); }

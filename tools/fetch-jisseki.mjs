@@ -1,6 +1,6 @@
 // 実績（jisseki.html）の元データを取ってきて、フォルダに置く。
 //   node tools/fetch-jisseki.mjs <フォルダ>   → gyomu.csv / ledger.csv / cal.json / mk.json
-// カレンダー(calsum)には PIN が要る：環境変数 JISSEKI_PIN（GitHub では Secrets）。PIN はリポジトリに書かない。
+// 日報・台帳(jisdata)とカレンダー(calsum)には PIN が要る：環境変数 JISSEKI_PIN（GitHub では Secrets）。PIN はリポジトリに書かない。
 // 取ってきたデータ（お客様名・電話番号を含む）はコミットしない。作るのは集計後の jisseki.html だけ。
 import fs from 'fs';
 import path from 'path';
@@ -8,8 +8,6 @@ import path from 'path';
 const DIR = process.argv[2] || '.';
 const PIN = process.env.JISSEKI_PIN;
 if (!PIN) { console.error('JISSEKI_PIN がありません'); process.exit(1); }
-const GYOMU = 'https://docs.google.com/spreadsheets/d/1L57wd6u7MaX0Nw4SdpPtbCgVEbtLJkx6Pa1dvJpeZqg/export?format=csv&gid=0';
-const LEDGER = 'https://docs.google.com/spreadsheets/d/1Pqb_DY3utvxKhTCIb4PJ0yNGra3hi1aSyFOHrydmuY0/gviz/tq?tqx=out:csv&sheet=%E5%85%A5%E5%8A%9B';
 const JUCHU = 'https://script.google.com/macros/s/AKfycbybHVTvastbYdcePLc-WxDZtChBKtpcEPF7IYqMX4UPVs1TbfKnIhvnhlIJGtIfK8Y/exec';
 const NIPPO = 'https://script.google.com/macros/s/AKfycbwDhQVpdoB_Dt92NXiCXHFHREWf8O1EVU8jY_YyHtPH8wg7pB4INrcf7bTnN0QN-TAL/exec';
 
@@ -28,11 +26,13 @@ async function get(url, check) {
     }
   }
 }
-const isCsv = t => { if (t.trimStart().startsWith('<') || t.split('\n').length < 10) throw Error('CSVではない（共有設定が変わった？）'); };
+const isRows = t => { const a = JSON.parse(t); if (!Array.isArray(a) || a.length < 10) throw Error('データが取れない' + (a.error ? '（' + a.error + '）' : '')); };
+const toCsv = t => JSON.parse(t).map(r => r.map(v => '"' + String(v).replace(/"/g, '""') + '"').join(',')).join(String.fromCharCode(10));
+const data = async what => toCsv(await get(`${NIPPO}?action=jisdata&what=${what}&pin=${encodeURIComponent(PIN)}`, isRows));
 const isJsonArray = t => { const a = JSON.parse(t); if (!Array.isArray(a) || !a.length) throw Error('カレンダーが空'); };
 
-fs.writeFileSync(path.join(DIR, 'gyomu.csv'), await get(GYOMU, isCsv));
-fs.writeFileSync(path.join(DIR, 'ledger.csv'), await get(LEDGER, isCsv));
+fs.writeFileSync(path.join(DIR, 'gyomu.csv'), await data('gyomu'));
+fs.writeFileSync(path.join(DIR, 'ledger.csv'), await data('ledger'));
 fs.writeFileSync(path.join(DIR, 'cal.json'), await get(`${JUCHU}?action=calsum&pin=${encodeURIComponent(PIN)}&from=2026-02-01&to=${today}`, isJsonArray));
 
 const mk = {};

@@ -251,6 +251,10 @@ function getProductMaster_() {
   if (e && e.parameter && e.parameter.action === 'deldup' && dashPinOk_(e.parameter.pin)) {
     return ContentService.createTextOutput(deleteDupNippo_(e.parameter.run === '1')).setMimeType(ContentService.MimeType.JSON);
   }
+  // 実績の自動更新用（合言葉が要る）
+  if (e && e.parameter && e.parameter.action === 'jisdata') {
+    return ContentService.createTextOutput(JSON.stringify(jisData_(e.parameter))).setMimeType(ContentService.MimeType.JSON);
+  }
   // 数字アプリ（suji.html）：集計だけ。PINはハッシュで照合
   if (e && e.parameter && e.parameter.action === 'dash') {
     var _out = !dashPinOk_(e.parameter.pin) ? JSON.stringify({ error: 'pin' })
