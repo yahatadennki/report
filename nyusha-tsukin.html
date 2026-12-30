@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>通勤経路の届｜ヤハタ電機商会</title>
+<style>
+:root{--ink:#1c2530;--soft:#55636f;--line:#9aa8b4;--accent:#6b2436;--bg:#f8e9ed;--paper:#f4f7fa}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--paper);color:var(--ink)}
+body{font-family:"Yu Gothic Medium","Yu Gothic","Hiragino Kaku Gothic ProN","Noto Sans JP","Meiryo",sans-serif;line-height:1.5;padding:16px}
+.sheet{max-width:760px;margin:0 auto;background:#fff;border-radius:14px;padding:20px 26px 22px;box-shadow:0 2px 10px rgba(0,0,0,.08)}
+.head{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;border-bottom:3px solid var(--accent);padding-bottom:8px;margin-bottom:6px}
+.head h1{margin:0;font-size:22px}
+.head h1 span{font-size:12px;color:var(--soft);display:block;font-weight:400;letter-spacing:.15em}
+.head .d{font-size:13px}
+.lead{margin:8px 0 10px;font-size:12.5px;color:var(--soft)}
+h2{font-size:14px;margin:14px 0 5px;color:var(--accent)}
+.tw{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th,td{border:1px solid var(--line);padding:5px 8px;text-align:left;height:34px}
+th{background:var(--bg);font-weight:700;font-size:12px;white-space:nowrap}
+.w1{width:112px}
+.r{text-align:right}
+.c{text-align:center}
+td label{white-space:nowrap;margin-right:12px;display:inline-block}
+.box{display:inline-block;width:13px;height:13px;border:1.5px solid var(--ink);border-radius:3px;vertical-align:-1px;margin-right:5px}
+.hint{font-size:11.5px;color:var(--soft);margin:4px 0 0}
+.map{border:1.5px solid var(--line);border-radius:8px;height:440px;padding:8px 10px;font-size:12px;color:var(--soft)}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:0 24px}
+.ck{list-style:none;margin:0;padding:0;font-size:13.5px}
+.ck li{padding:5px 0 5px 22px;text-indent:-22px;border-bottom:1px dotted var(--line)}
+.ck small{color:var(--soft);font-size:11.5px}
+.cut{border-top:2px dashed var(--line);margin:24px 0 18px;text-align:center;font-size:11px;color:var(--soft);line-height:0}
+.cut span{background:#fff;padding:0 10px}
+.pbtn{display:block;margin:14px auto;padding:9px 22px;border:0;border-radius:24px;background:var(--accent);color:#fff;font-size:14px;cursor:pointer}
+@media (max-width:560px){.sheet{padding:16px 14px}.two{grid-template-columns:1fr}}
+@page{size:A4 portrait;margin:10mm}
+@media print{html,body{background:#fff;padding:0}.sheet{box-shadow:none;max-width:none;border-radius:0;padding:0}.pbtn{display:none}.two{grid-template-columns:1fr 1fr}*{-webkit-print-color-adjust:exact;print-color-adjust:exact}}
+</style>
+</head>
+<body>
+<div class="sheet">
+<div class="head"><h1><span>ヤハタ電機商会</span>通勤経路の届</h1><div class="d">届出日　　　年　　月　　日</div></div>
+<table><tr><th class="w1">お名前</th><td style="width:38%"></td><th class="w1">この経路になる日</th><td class="r">　　　年　　月　　日</td></tr>
+<tr><th>住所</th><td colspan="3"></td></tr>
+<tr><th>届出の理由</th><td colspan="3"><label><span class="box"></span>入社</label><label><span class="box"></span>引っ越し</label><label><span class="box"></span>通い方を変えた</label><label><span class="box"></span>その他（　　　　　　　　）</label></td></tr></table>
+<h2>通い方（家を出てから順番に）</h2>
+<div class="tw"><table><tr><th></th><th>方法（徒歩・車・バス・電車など）</th><th>どこから　→　どこまで</th><th>距離</th><th>時間</th></tr>
+<tr><td class="c">1</td><td style="width:29%"></td><td class="c">→</td><td class="r" style="width:13%">km</td><td class="r" style="width:12%">分</td></tr><tr><td class="c">2</td><td style="width:29%"></td><td class="c">→</td><td class="r" style="width:13%">km</td><td class="r" style="width:12%">分</td></tr><tr><td class="c">3</td><td style="width:29%"></td><td class="c">→</td><td class="r" style="width:13%">km</td><td class="r" style="width:12%">分</td></tr><tr><td class="c">4</td><td style="width:29%"></td><td class="c">→</td><td class="r" style="width:13%">km</td><td class="r" style="width:12%">分</td></tr>
+<tr><th colspan="3" class="r">合計</th><td class="r">km</td><td class="r">分</td></tr></table></div>
+<h2>車・バイクで通う方</h2>
+<table><tr><th class="w1">車種・ナンバー</th><td></td><th class="w1">免許の期限</th><td class="r">　　　年　　月　　日</td></tr>
+<tr><th>任意保険</th><td><label><span class="box"></span>入っている</label>（会社名　　　　　　　　）</td><th>保険の期限</th><td class="r">　　　年　　月　　日</td></tr></table>
+<h2>家から会社までの地図</h2>
+<div class="map">家と会社、通る道に線を引いてください。地図を印刷して貼っても大丈夫です。</div>
+<p class="hint">通勤中のけがで労災を使うときにも、この経路をもとに確認します。経路が変わったら、新しく出してください。</p>
+</div>
+<button class="pbtn" onclick="print()">🖨️ 印刷する</button>
+</body>
+</html>

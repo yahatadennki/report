@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>従業員カード｜ヤハタ電機商会</title>
+<style>
+:root{--ink:#1c2530;--soft:#55636f;--line:#9aa8b4;--accent:#6b2436;--bg:#f8e9ed;--paper:#f4f7fa}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--paper);color:var(--ink)}
+body{font-family:"Yu Gothic Medium","Yu Gothic","Hiragino Kaku Gothic ProN","Noto Sans JP","Meiryo",sans-serif;line-height:1.5;padding:16px}
+.sheet{max-width:760px;margin:0 auto;background:#fff;border-radius:14px;padding:20px 26px 22px;box-shadow:0 2px 10px rgba(0,0,0,.08)}
+.head{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;border-bottom:3px solid var(--accent);padding-bottom:8px;margin-bottom:6px}
+.head h1{margin:0;font-size:22px}
+.head h1 span{font-size:12px;color:var(--soft);display:block;font-weight:400;letter-spacing:.15em}
+.head .d{font-size:13px}
+.lead{margin:8px 0 10px;font-size:12.5px;color:var(--soft)}
+h2{font-size:14px;margin:14px 0 5px;color:var(--accent)}
+.tw{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th,td{border:1px solid var(--line);padding:5px 8px;text-align:left;height:34px}
+th{background:var(--bg);font-weight:700;font-size:12px;white-space:nowrap}
+.w1{width:112px}
+.r{text-align:right}
+.c{text-align:center}
+td label{white-space:nowrap;margin-right:12px;display:inline-block}
+.box{display:inline-block;width:13px;height:13px;border:1.5px solid var(--ink);border-radius:3px;vertical-align:-1px;margin-right:5px}
+.hint{font-size:11.5px;color:var(--soft);margin:4px 0 0}
+.map{border:1.5px solid var(--line);border-radius:8px;height:330px;padding:8px 10px;font-size:12px;color:var(--soft)}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:0 24px}
+.ck{list-style:none;margin:0;padding:0;font-size:13.5px}
+.ck li{padding:5px 0 5px 22px;text-indent:-22px;border-bottom:1px dotted var(--line)}
+.ck small{color:var(--soft);font-size:11.5px}
+.cut{border-top:2px dashed var(--line);margin:24px 0 18px;text-align:center;font-size:11px;color:var(--soft);line-height:0}
+.cut span{background:#fff;padding:0 10px}
+.pbtn{display:block;margin:14px auto;padding:9px 22px;border:0;border-radius:24px;background:var(--accent);color:#fff;font-size:14px;cursor:pointer}
+@media (max-width:560px){.sheet{padding:16px 14px}.two{grid-template-columns:1fr}}
+@page{size:A4 portrait;margin:10mm}
+@media print{html,body{background:#fff;padding:0}.sheet{box-shadow:none;max-width:none;border-radius:0;padding:0}.pbtn{display:none}.two{grid-template-columns:1fr 1fr}*{-webkit-print-color-adjust:exact;print-color-adjust:exact}}
+</style>
+</head>
+<body>
+<div class="sheet">
+<div class="head"><h1><span>ヤハタ電機商会</span>従業員カード</h1><div class="d">記入日　　　年　　月　　日</div></div>
+<p class="lead">入社の手続き、給料の振込、緊急のときの連絡に使います。それ以外には使いません。変わったときは、教えてください。</p>
+<h2>あなたのこと</h2>
+<table>
+<tr><th class="w1">ふりがな</th><td style="width:40%"></td><th class="w1">生年月日</th><td class="r">　　　年　　月　　日</td></tr>
+<tr><th>お名前</th><td style="height:46px"></td><th>入社日</th><td class="r">　　　年　　月　　日</td></tr>
+<tr><th>住所</th><td colspan="3" style="height:52px;vertical-align:top">〒　　　−</td></tr>
+<tr><th>携帯電話</th><td></td><th>メール</th><td></td></tr></table>
+<h2>緊急のときの連絡先</h2>
+<table><tr><th></th><th>お名前</th><th>続柄</th><th>電話番号</th></tr>
+<tr><td class="c">1</td><td style="width:36%"></td><td style="width:16%"></td><td style="width:40%"></td></tr><tr><td class="c">2</td><td></td><td></td><td></td></tr></table>
+<h2>給料の振込先（ご本人の口座）</h2>
+<table><tr><th class="w1">銀行・支店</th><td colspan="3" class="r">銀行　　　　　　　　　　　　　　　　　支店</td></tr>
+<tr><th>種類</th><td><label><span class="box"></span>普通</label><label><span class="box"></span>当座</label></td><th class="w1">口座番号</th><td style="width:40%"></td></tr>
+<tr><th>名義（カナ）</th><td colspan="3"></td></tr></table>
+<h2>扶養しているご家族</h2>
+<table><tr><th>お名前</th><th>続柄</th><th>生年月日</th><th>同居</th></tr>
+<tr><td style="width:36%"></td><td style="width:14%"></td><td class="r">　　　年　　月　　日</td><td><label><span class="box"></span>同居</label><label><span class="box"></span>別居</label></td></tr><tr><td style="width:36%"></td><td style="width:14%"></td><td class="r">　　　年　　月　　日</td><td><label><span class="box"></span>同居</label><label><span class="box"></span>別居</label></td></tr><tr><td style="width:36%"></td><td style="width:14%"></td><td class="r">　　　年　　月　　日</td><td><label><span class="box"></span>同居</label><label><span class="box"></span>別居</label></td></tr></table>
+<h2>持っている免許・資格</h2>
+<table><tr><th>免許・資格</th><th>取った日</th></tr>
+<tr><td><span class="box"></span>運転免許（種類：　　　　　　　　　）</td><td class="r" style="width:36%">　　　年　　月　　日</td></tr><tr><td><span class="box"></span>第二種電気工事士</td><td class="r" style="width:36%">　　　年　　月　　日</td></tr><tr><td><span class="box"></span>家電製品アドバイザー</td><td class="r" style="width:36%">　　　年　　月　　日</td></tr><tr><td><span class="box"></span>その他（　　　　　　　　　　　　　）</td><td class="r" style="width:36%">　　　年　　月　　日</td></tr></table>
+</div>
+<button class="pbtn" onclick="print()">🖨️ 印刷する</button>
+</body>
+</html>
